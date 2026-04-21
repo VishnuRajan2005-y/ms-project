@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- SEO Optimization -->
+    <title>Contact | martstan construction</title>
+    <meta name="description" content="Get a free consultation for your construction project. Share your details and we will get back to you shortly.">
+    <meta name="keywords" content="Construction company, Free quote, Consultation, Calicut, Kochi, Malappuram">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="dark-theme">
+
+    <!-- Top Bar (Optional small top bar for urgency) -->
+    <div class="top-bar">
+        <div class="container text-center">
+            <span class="gold-text"><i class="fas fa-bolt"></i> <span id="siteOfferText">Limited Projects Accepted Monthly - Book Your Slot Now!</span> <span class="offer-timer" id="siteOfferTimer"></span></span>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <header class="header" id="header">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <img src="logo/logo.new.jpeg" alt="martstan construction Logo" class="brand-logo" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\'logo-mark\'>MS</span><span class=\'logo-text\'>martstan construction<br><small>Construction</small></span>'">
+                <span class="logo-text">martstan construction<br><small>Construction & Interiors</small></span>
+            </a>
+            
+            <nav class="nav-menu" id="nav-menu">
+                <ul class="nav-list">
+                    <li><a href="index.html#services" class="nav-link">Services</a></li>
+                    <li><a href="projects.html" class="nav-link">Projects</a></li>
+                    <li><a href="plans.html" class="nav-link">Plans</a></li>
+                    <li><a href="index.html#process" class="nav-link">Process</a></li>
+                    <li><a href="index.html#testimonials" class="nav-link">Reviews</a></li>
+                    <li><a href="index.html#faq" class="nav-link">FAQ</a></li>
+                    <li><a href="#contact" class="nav-link">Contact</a></li>
+                    
+                    <!-- Mobile Social Icons -->
+                    <li class="mobile-socials d-md-none">
+                        <a href="https://www.instagram.com/_ms_and_co?igsh=MWcyNmY5ZDc3ZmI0Ng==" target="_blank" rel="noopener noreferrer" class="social-icon"><i class="fab fa-instagram"></i></a>
+                        <a href="https://wa.me/917994091191" class="social-icon"><i class="fab fa-whatsapp"></i></a>
+                    </li>
+                </ul>
+            </nav>
+            
+            <div class="nav-actions">
+                <!-- Desktop Social Icons -->
+                <div class="nav-socials d-none d-md-flex">
+                    <a href="https://www.instagram.com/_ms_and_co?igsh=MWcyNmY5ZDc3ZmI0Ng==" target="_blank" rel="noopener noreferrer" class="social-icon" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+                    <a href="https://wa.me/917994091191" target="_blank" class="social-icon" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a>
+                </div>
+                
+                <a href="#contact" class="btn btn-outline nav-quote-btn d-none d-lg-inline-flex">Get Free Quote</a>
+                
+                <button class="mobile-toggle" id="mobile-toggle" aria-label="Menu">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- Contact Section -->
+        <section class="contact section-padding" id="contact">
+            <div class="container">
+                <div class="contact-grid">
+                    <div class="contact-form-wrapper reveal-up" style="transition-delay: 200ms;">
+                        <h3 class="consultation-title">Get Consultation</h3>
+                        <p class="consultation-subtitle">Tell us your details and we will get back to you shortly.</p>
+                        <form class="contact-form" id="contactForm">
+                            <div class="form-group">
+                                <label for="consultName">Name</label>
+                                <input type="text" id="consultName" class="form-control" placeholder="E.g. John Doe" required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="consultEmail">Email</label>
+                                <input type="email" id="consultEmail" class="form-control" placeholder="you@example.com" required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="consultProject">Project Work</label>
+                                <select id="consultProject" class="form-control" required>
+                                    <option value="" disabled selected>Select project work</option>
+                                    <option value="House Construction">House Construction</option>
+                                    <option value="Renovation">Renovation</option>
+                                    <option value="Interior Design">Interior Design</option>
+                                    <option value="Commercial Construction">Commercial Construction</option>
+                                    <option value="Other">Other</option>
+                                </select>
+
+                                <div id="consultProjectOtherWrap" style="display:none; margin-top: 0.75rem;">
+                                    <label for="consultProjectOther">Other Project</label>
+                                    <input
+                                        type="text"
+                                        id="consultProjectOther"
+                                        class="form-control"
+                                        placeholder="Enter project work"
+                                    >
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="consultPlace">Place</label>
+                                <input type="text" id="consultPlace" class="form-control" placeholder="E.g. Calicut / Kochi / Malappuram" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="consultPhone">Phone Number</label>
+                                <input type="tel" id="consultPhone" class="form-control" placeholder="Your number" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="consultBudget">Budget</label>
+                                <input type="number" id="consultBudget" class="form-control" placeholder="E.g. 2500000" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="consultSqft">Approx. Square Feet (optional)</label>
+                                <input type="number" id="consultSqft" class="form-control" placeholder="E.g. 950">
+                                <p id="consultEstimate" style="margin-top:0.5rem; color:#9fb0a6; font-weight:600;"></p>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary btn-block">Get Consultation</button>
+                            <p id="consultStatus" style="margin-top:0.75rem; color:#d6c48f; font-weight:600;"></p>
+                        </form>
+                    </div>
+                    
+                    <div class="contact-info reveal-up">
+                        <span class="section-subtitle">Office</span>
+                        <h2 class="section-title">Visit Our Office</h2>
+                        <div class="office-cards">
+                            <div class="office-card">
+                                <div class="icon-circle"><i class="fas fa-map-marker-alt"></i></div>
+                                <div>
+                                    <div class="label">Address</div>
+                                    <p>Calicut, Kerala</p>
+                                </div>
+                            </div>
+                            <div class="office-card">
+                                <div class="icon-circle"><i class="fas fa-phone"></i></div>
+                                <div>
+                                    <div class="label">Phone and Email</div>
+                                    <p><a href="tel:+917994091191" class="gold-text" style="font-size: 1.2rem; font-weight: 700;">+91 79940 91191</a></p>
+                                    <p><a href="mailto:martinstaneslavosconstruction@gmail.com" class="gold-text">martinstaneslavosconstruction@gmail.com</a></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-grid d-flex flex-column align-items-center text-center">
+                <!-- Using Logo -->
+                <div class="footer-brand mb-4">
+                    <img src="logo/logo.new.jpeg" alt="martstan construction Logo" style="max-height: 80px;" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\'logo-text\' style=\'font-size: 1.5rem; font-family: Playfair Display, serif;\'>martstan construction</span>'">
+                </div>
+                
+                <div class="footer-socials mb-4">
+                    <a href="https://www.instagram.com/_ms_and_co?igsh=MWcyNmY5ZDc3ZmI0Ng==" target="_blank" rel="noopener noreferrer" class="social-icon"><i class="fab fa-instagram"></i></a>
+                    <a href="https://wa.me/917994091191" class="social-icon"><i class="fab fa-whatsapp"></i></a>
+                </div>
+                
+                <p class="footer-tagline">Trusted construction and interiors across Kerala.</p>
+                <p class="footer-meta">&copy; 2026 martstan construction Kerala. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Floating Action Buttons Container -->
+    <div class="floating-actions">
+        <a href="tel:+917994091191" class="float-btn float-call" aria-label="Call Now">
+            <i class="fas fa-phone-alt"></i>
+            <span class="float-text">Call Now</span>
+        </a>
+        <a href="https://wa.me/917994091191" target="_blank" class="float-btn float-whatsapp" aria-label="WhatsApp">
+            <i class="fab fa-whatsapp"></i>
+            <span class="float-text">WhatsApp</span>
+        </a>
+    </div>
+
+    <!-- Scripts -->
+    <script src="./script.js"></script>
+</body>
+</html>
+
+

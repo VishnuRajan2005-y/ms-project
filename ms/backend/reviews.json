@@ -1,0 +1,44 @@
+{
+  "reviews": [
+    {
+      "name": "Jofin",
+      "phone": "9656338889",
+      "place_name": "kothamangalam",
+      "location": "Ernakulam",
+      "rating": 5,
+      "review_text": "p",
+      "created_at": "2026-04-12T14:03:14.317257+00:00",
+      "id": 4
+    },
+    {
+      "name": "Jofin",
+      "phone": "9656338889",
+      "place_name": "kothamangalam",
+      "location": "Ernakulam",
+      "rating": 5,
+      "review_text": "iii",
+      "created_at": "2026-04-12T13:45:58.365984+00:00",
+      "id": 3
+    },
+    {
+      "name": "Jofin",
+      "phone": "9656339889",
+      "place_name": "kothamangalam",
+      "location": "Ernakulam",
+      "rating": 5,
+      "review_text": "its good",
+      "created_at": "2026-04-12T13:39:53.703755+00:00",
+      "id": 2
+    },
+    {
+      "name": "Vishnu rajan",
+      "phone": "9656339859",
+      "place_name": "kothamangalam",
+      "location": "Ernakulam",
+      "rating": 5,
+      "review_text": "Excellent work",
+      "created_at": "2026-04-12T13:25:15.589109+00:00",
+      "id": 1
+    }
+  ]
+}

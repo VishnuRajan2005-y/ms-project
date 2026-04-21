@@ -1,0 +1,1924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MS Admin Panel</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f4f6f3;
+            --surface: #ffffff;
+            --surface-soft: #eef1ea;
+            --text: #10211b;
+            --muted: #55655d;
+            --primary: #116b52;
+            --primary-soft: #ddf3eb;
+            --accent: #f2a93b;
+            --danger: #d64545;
+            --border: #dde4dd;
+            --shadow: 0 20px 35px rgba(16, 33, 27, 0.08);
+            --radius-lg: 24px;
+            --radius-md: 16px;
+            --radius-sm: 10px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Manrope", sans-serif;
+            background:
+                radial-gradient(circle at 2% 0%, #e8f6e8 0%, transparent 40%),
+                radial-gradient(circle at 90% 10%, #fff3d8 0%, transparent 35%),
+                var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        .admin-layout {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            background: linear-gradient(180deg, #0d3329, #0b261f);
+            color: #dff7ef;
+            padding: 28px 20px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 28px;
+        }
+
+        .brand-badge {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(135deg, #1bc48f, #0f8f69);
+            color: #fff;
+            font-family: "Sora", sans-serif;
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+
+        .brand h1 {
+            font-size: 1rem;
+            font-family: "Sora", sans-serif;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+
+        .brand p {
+            font-size: 0.78rem;
+            opacity: 0.75;
+        }
+
+        .menu {
+            list-style: none;
+            display: grid;
+            gap: 8px;
+            margin-bottom: 26px;
+        }
+
+        .menu a {
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            font-size: 0.93rem;
+            transition: 0.22s ease;
+        }
+
+        .menu a:hover,
+        .menu a.active {
+            background: rgba(47, 193, 148, 0.2);
+            color: #ffffff;
+            transform: translateX(2px);
+        }
+
+        .menu-badge {
+            margin-left: auto;
+            background: #ffcc68;
+            color: #1d2e28;
+            border-radius: 100px;
+            padding: 2px 8px;
+            font-size: 0.72rem;
+            font-weight: 800;
+        }
+
+        .side-card {
+            margin-top: auto;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: var(--radius-md);
+            padding: 14px;
+        }
+
+        .side-card .field {
+            margin-top: 10px;
+        }
+
+        .side-card .field label {
+            color: #e8f7f1;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+
+        .side-card .field input,
+        .side-card .field textarea {
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 10px;
+            padding: 10px 11px;
+            background: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+            font-family: inherit;
+        }
+
+        .side-card .field input::placeholder,
+        .side-card .field textarea::placeholder {
+            color: rgba(223, 247, 239, 0.6);
+        }
+
+        .side-card .inline-controls {
+            margin-top: 10px;
+        }
+
+        .side-card h3 {
+            font-size: 0.92rem;
+            margin-bottom: 6px;
+            color: #fff;
+        }
+
+        .side-card p {
+            font-size: 0.79rem;
+            line-height: 1.5;
+            color: #d6ece4;
+        }
+
+        .side-card button {
+            margin-top: 10px;
+            width: 100%;
+            border: none;
+            border-radius: 10px;
+            background: #ffcd6c;
+            color: #1e2f2a;
+            font-weight: 700;
+            padding: 10px;
+            cursor: pointer;
+        }
+
+        .main {
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .topbar {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 14px 18px;
+            box-shadow: var(--shadow);
+        }
+
+        .mobile-menu-btn {
+            display: none;
+            border: none;
+            background: var(--surface-soft);
+            color: var(--text);
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        .title h2 {
+            font-family: "Sora", sans-serif;
+            font-weight: 600;
+            font-size: 1.2rem;
+            margin-bottom: 3px;
+        }
+
+        .title p {
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .search {
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 9px 12px;
+            font-size: 0.88rem;
+            min-width: 220px;
+            color: var(--text);
+            outline: none;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.18s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .btn-soft {
+            background: var(--surface-soft);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .dashboard-grid {
+            display: grid;
+            gap: 16px;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow);
+            padding: 16px;
+        }
+
+        .metric {
+            grid-column: span 3;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .metric::after {
+            content: "";
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border-radius: 999px;
+            top: -35px;
+            right: -35px;
+            background: linear-gradient(140deg, rgba(17, 107, 82, 0.17), transparent);
+        }
+
+        .metric small {
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 0.84rem;
+        }
+
+        .metric h3 {
+            font-size: 1.55rem;
+            margin: 8px 0 6px;
+            font-family: "Sora", sans-serif;
+            position: relative;
+            z-index: 2;
+        }
+
+        .delta {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #0a8d58;
+            background: #def8e8;
+            padding: 4px 8px;
+            border-radius: 100px;
+            display: inline-flex;
+        }
+
+        .delta.negative {
+            color: #9e2b2b;
+            background: #ffe2e2;
+        }
+
+        .wide {
+            grid-column: span 8;
+        }
+
+        .half {
+            grid-column: span 4;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .section-title h3 {
+            font-family: "Sora", sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .section-title a {
+            color: var(--primary);
+            font-size: 0.82rem;
+            text-decoration: none;
+            font-weight: 700;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            padding: 12px 8px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.88rem;
+        }
+
+        th {
+            color: var(--muted);
+            font-weight: 700;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .status.active {
+            background: #def8e8;
+            color: #0b8755;
+        }
+
+        .status.pending {
+            background: #fff3da;
+            color: #a66f0a;
+        }
+
+        .status.hold {
+            background: #ffe5e1;
+            color: #a43828;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: currentColor;
+        }
+
+        .progress-list {
+            list-style: none;
+            display: grid;
+            gap: 14px;
+        }
+
+        .progress-list li {
+            background: var(--surface-soft);
+            border-radius: 12px;
+            padding: 10px;
+        }
+
+        .progress-top {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.84rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .bar {
+            height: 8px;
+            background: #dce3db;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .bar span {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #25b686, #158f68);
+            animation: grow 0.9s ease both;
+        }
+
+        @keyframes grow {
+            from { width: 0; }
+        }
+
+        .activity {
+            display: grid;
+            gap: 10px;
+        }
+
+        .activity-item {
+            display: grid;
+            grid-template-columns: 34px 1fr;
+            gap: 10px;
+            align-items: start;
+            background: var(--surface-soft);
+            border-radius: 12px;
+            padding: 10px;
+        }
+
+        .activity-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(135deg, #1f8f6c, #16654f);
+        }
+
+        .activity-item p {
+            font-size: 0.83rem;
+            line-height: 1.4;
+        }
+
+        .activity-item time {
+            font-size: 0.74rem;
+            color: var(--muted);
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .quick-actions button {
+            border: 1px solid var(--border);
+            background: var(--surface-soft);
+            border-radius: 12px;
+            padding: 11px;
+            font-weight: 700;
+            color: var(--text);
+            cursor: pointer;
+            text-align: left;
+            transition: background 0.2s ease;
+        }
+
+        .quick-actions button:hover {
+            background: #e5ede4;
+        }
+
+        .view-section {
+            display: block;
+        }
+
+        .projects-view-grid {
+            display: grid;
+            gap: 16px;
+            grid-template-columns: 5fr 7fr;
+        }
+
+        .project-form {
+            display: grid;
+            gap: 12px;
+        }
+
+        .project-form .field select,
+        .project-form .field input,
+        .field textarea {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 11px 12px;
+            font-size: 0.9rem;
+            outline: none;
+            background: var(--surface-soft);
+            font-family: inherit;
+            color: var(--text);
+        }
+
+        .field textarea {
+            resize: vertical;
+            min-height: 110px;
+        }
+
+        .upload-preview {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            max-height: 220px;
+            border: 1px dashed #b9c9be;
+            border-radius: 12px;
+            background: #edf2ec;
+            display: grid;
+            place-items: center;
+            color: #506259;
+            font-size: 0.84rem;
+            overflow: hidden;
+        }
+
+        .upload-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .project-list-grid {
+            display: grid;
+            gap: 12px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .project-item {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            background: #f8faf8;
+        }
+
+        .project-item-image {
+            width: 100%;
+            height: clamp(110px, 18vw, 150px);
+            aspect-ratio: auto;
+            background: #e2e9e2;
+            object-fit: cover;
+            display: block;
+        }
+
+        .project-item-image-link {
+            display: block;
+            cursor: zoom-in;
+        }
+
+        .project-item-body {
+            padding: 12px;
+            display: grid;
+            gap: 8px;
+        }
+
+        .project-item-body h4 {
+            font-size: 0.95rem;
+            font-family: "Sora", sans-serif;
+            font-weight: 600;
+        }
+
+        .project-meta {
+            font-size: 0.82rem;
+            color: var(--muted);
+            display: grid;
+            gap: 3px;
+        }
+
+        .project-tag {
+            width: fit-content;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #104634;
+            background: #dff3ea;
+            border-radius: 999px;
+            padding: 4px 9px;
+        }
+
+        .empty-projects {
+            border: 1px dashed #c4d1c5;
+            border-radius: 12px;
+            padding: 18px;
+            color: var(--muted);
+            text-align: center;
+            background: #f8faf8;
+            grid-column: 1 / -1;
+        }
+
+        .inline-controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .inline-controls input {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            min-width: 150px;
+            background: var(--surface-soft);
+            font-family: inherit;
+        }
+
+        .reviews-table-wrap {
+            overflow-x: auto;
+        }
+
+        .reviews-table td {
+            vertical-align: top;
+        }
+
+        .review-text-cell {
+            max-width: 300px;
+            white-space: normal;
+            line-height: 1.4;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .auth-screen {
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+        }
+
+        .auth-card {
+            width: min(460px, 100%);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow);
+            padding: 26px;
+        }
+
+        .auth-head {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .auth-head .brand-badge {
+            width: 48px;
+            height: 48px;
+        }
+
+        .auth-head h2 {
+            font-family: "Sora", sans-serif;
+            font-size: 1.2rem;
+            margin-bottom: 2px;
+        }
+
+        .auth-head p {
+            font-size: 0.86rem;
+            color: var(--muted);
+        }
+
+        .auth-form {
+            display: grid;
+            gap: 12px;
+        }
+
+        .field {
+            display: grid;
+            gap: 6px;
+        }
+
+        .field label {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #264138;
+        }
+
+        .field input {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 11px 12px;
+            font-size: 0.9rem;
+            outline: none;
+            background: var(--surface-soft);
+        }
+
+        .field input:focus {
+            border-color: #a5d6c7;
+            background: #f4fbf8;
+        }
+
+        .login-hint {
+            font-size: 0.8rem;
+            color: var(--muted);
+            background: var(--surface-soft);
+            border: 1px dashed #cfdacf;
+            border-radius: 10px;
+            padding: 10px;
+            line-height: 1.4;
+        }
+
+        .auth-error {
+            font-size: 0.8rem;
+            color: var(--danger);
+            min-height: 18px;
+        }
+
+        .user-chip {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #204138;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 8px 12px;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 1080px) {
+            .metric { grid-column: span 6; }
+            .wide { grid-column: span 12; }
+            .half { grid-column: span 6; }
+            .projects-view-grid { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 840px) {
+            .admin-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                position: fixed;
+                left: -300px;
+                width: 280px;
+                z-index: 50;
+                transition: left 0.25s ease;
+            }
+
+            .sidebar.open {
+                left: 0;
+            }
+
+            .mobile-menu-btn {
+                display: inline-flex;
+            }
+
+            .search {
+                display: none;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .main {
+                padding: 14px;
+            }
+
+            .topbar {
+                border-radius: 16px;
+                padding: 12px;
+            }
+
+            .metric,
+            .half {
+                grid-column: span 12;
+            }
+
+            .quick-actions {
+                grid-template-columns: 1fr;
+            }
+
+            .project-list-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <section class="auth-screen" id="authScreen">
+        <div class="auth-card">
+            <div class="auth-head">
+                <div class="brand-badge">MS</div>
+                <div>
+                    <h2>Admin Login</h2>
+                    <p>Sign in to access the admin panel.</p>
+                </div>
+            </div>
+
+            <form id="loginForm" class="auth-form">
+                <div class="field">
+                    <label for="username">Username</label>
+                    <input id="username" name="username" type="text" autocomplete="username" required>
+                </div>
+                <div class="field">
+                    <label for="password">Password</label>
+                    <input id="password" name="password" type="password" autocomplete="current-password" required>
+                </div>
+                <button class="btn btn-primary" type="submit">Sign In</button>
+                <p class="auth-error" id="authError"></p>
+            </form>
+            <p class="login-hint">Admin credentials are configured on the server using environment variables.</p>
+        </div>
+    </section>
+
+    <div class="admin-layout hidden" id="adminApp">
+        <aside class="sidebar" id="sidebar">
+            <div class="brand">
+                <div class="brand-badge">MS</div>
+                <div>
+                    <h1>martstan construction</h1>
+                    <p>Admin Command Center</p>
+                </div>
+            </div>
+
+            <ul class="menu">
+                <li><a href="#" class="active js-view-link" data-view="dashboard">Dashboard</a></li>
+                <li><a href="#" class="js-view-link" data-view="website">Website</a></li>
+                <li><a href="#" class="js-view-link" data-view="pricing">Pricing</a></li>
+                <li><a href="#" class="js-view-link" data-view="projects">Projects <span class="menu-badge" id="projectCountBadge">0</span></a></li>
+                <li><a href="#" class="js-view-link" data-view="reviews">Reviews <span class="menu-badge" id="reviewCountBadge">0</span></a></li>
+                <li><a href="#" class="js-view-link" data-view="leads">Leads <span class="menu-badge" id="leadCountBadge">0</span></a></li>
+            </ul>
+        </aside>
+
+        <main class="main">
+            <header class="topbar">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button class="mobile-menu-btn" id="menuBtn" type="button">Menu</button>
+                    <div class="title">
+                        <h2 id="pageTitle">Admin Dashboard</h2>
+                        <p id="pageSubtitle">Manage website content, projects, and reviews.</p>
+                    </div>
+                </div>
+
+                <div class="top-actions">
+                    <span class="user-chip" id="currentUser">Admin</span>
+                    <button class="btn btn-soft" type="button" id="logoutBtn">Logout</button>
+                    <button class="btn btn-primary" type="button" id="newProjectBtn">+ New Project</button>
+                </div>
+            </header>
+
+            <section class="dashboard-grid view-section" id="dashboardView">
+                <article class="card metric">
+                    <small>Projects on Website</small>
+                    <h3 id="dashboardProjectsCount">0</h3>
+                    <span class="delta">Live portfolio count</span>
+                </article>
+
+                <article class="card metric">
+                    <small>Published Reviews</small>
+                    <h3 id="dashboardReviewsCount">0</h3>
+                    <span class="delta">Visible on homepage</span>
+                </article>
+
+                <article class="card metric">
+                    <small>Offer Message</small>
+                    <h3 id="dashboardOfferState">Default</h3>
+                    <span class="delta" id="dashboardOfferHint">Website banner text</span>
+                </article>
+
+                <article class="card metric">
+                    <small>Admin Session</small>
+                    <h3 id="dashboardAdminState">Active</h3>
+                    <span class="delta">Signed in and ready</span>
+                </article>
+
+                <article class="card half">
+                    <div class="section-title">
+                        <h3>How This Appears</h3>
+                    </div>
+                    <p style="color: var(--muted); line-height: 1.6;">
+                        The offer text appears in the top banner across the website and in the homepage urgency badge.
+                        Use it for seasonal offers, limited slots, free consultation messages, or other important updates.
+                        If you set an end time, the website will show a live countdown and automatically clear the timed offer after expiry.
+                    </p>
+                </article>
+
+                <article class="card half">
+                    <div class="section-title">
+                        <h3>Website Settings</h3>
+                    </div>
+                    <p style="color: var(--muted); line-height: 1.6;">
+                        Open the dedicated <strong>Website</strong> page from the left navigation to manage offer text, expiry timing, and website count overrides in one place.
+                    </p>
+                </article>
+            </section>
+
+            <section class="view-section hidden" id="websiteView">
+                <div class="projects-view-grid">
+                    <article class="card">
+                        <div class="section-title">
+                            <h3>Website Offer</h3>
+                        </div>
+                        <p style="color: var(--muted); margin-bottom: 14px; line-height: 1.6;">
+                            Update the live website banner text, set an end date/time for countdown offers, or remove the custom offer and return to the default message.
+                        </p>
+                        <div class="field">
+                            <label for="siteOfferInput">Website offer text</label>
+                            <textarea id="siteOfferInput" placeholder="Example: Festive Offer - Free site visit for April bookings"></textarea>
+                        </div>
+                        <div class="field" style="margin-top: 12px;">
+                            <label for="siteOfferExpiryInput">Offer end date and time</label>
+                            <input id="siteOfferExpiryInput" type="datetime-local">
+                        </div>
+                        <div class="inline-controls" style="margin-top: 12px;">
+                            <button class="btn btn-primary" type="button" id="saveSiteOfferBtn">Save Offer</button>
+                            <button class="btn btn-soft" type="button" id="deleteSiteOfferBtn">Delete</button>
+                            <button class="btn btn-soft" type="button" id="resetSiteOfferBtn">Use Default</button>
+                        </div>
+                        <p id="siteOfferStatus" style="font-size:0.85rem; margin-top:12px;"></p>
+                    </article>
+
+                    <article class="card">
+                        <div class="section-title">
+                            <h3>Website Settings</h3>
+                        </div>
+                        <div class="field">
+                            <label for="projectsCompletedInput">Projects completed override</label>
+                            <input id="projectsCompletedInput" type="number" min="0" placeholder="Enter manual number">
+                        </div>
+                        <div class="inline-controls" style="margin-top: 12px;">
+                            <button class="btn btn-primary" type="button" id="saveProjectsCompletedBtn">Save Number</button>
+                            <button class="btn btn-soft" type="button" id="clearProjectsCompletedBtn">Use Auto Count</button>
+                        </div>
+                        <p id="projectsCompletedStatus" style="font-size:0.85rem; margin-top:12px;"></p>
+
+                        <div class="section-title" style="margin-top: 20px;">
+                            <h3>Quick Links</h3>
+                        </div>
+                        <div class="quick-actions">
+                            <button type="button" id="goProjectsBtn">Manage Projects</button>
+                            <button type="button" id="goReviewsBtn">Manage Reviews</button>
+                            <button type="button" id="goContactBtn">Open Contact Page</button>
+                            <button type="button" id="goWebsiteBtn">Open Website</button>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <section class="view-section hidden" id="pricingView">
+                <div class="projects-view-grid">
+                    <article class="card">
+                        <div class="section-title">
+                            <h3>Rate per Sq Ft (₹)</h3>
+                        </div>
+                        <p style="color: var(--muted); margin-bottom: 14px; line-height: 1.6;">
+                            Update the public estimate range shown on the <strong>Plans</strong> page. This is not a final quote.
+                            Use realistic min/max values and keep it updated.
+                        </p>
+
+                        <div class="field">
+                            <label for="ratePerSqftMinInput">Minimum (₹/sq ft)</label>
+                            <input id="ratePerSqftMinInput" type="number" min="0" placeholder="Example: 1600">
+                        </div>
+
+                        <div class="field" style="margin-top: 12px;">
+                            <label for="ratePerSqftMaxInput">Maximum (₹/sq ft)</label>
+                            <input id="ratePerSqftMaxInput" type="number" min="0" placeholder="Example: 2200">
+                        </div>
+
+                        <div class="field" style="margin-top: 12px;">
+                            <label for="ratePerSqftUpdatedAtInput">Last updated (YYYY-MM-DD)</label>
+                            <input id="ratePerSqftUpdatedAtInput" type="text" placeholder="Example: 2026-04-20">
+                        </div>
+
+                        <div class="inline-controls" style="margin-top: 12px;">
+                            <button class="btn btn-primary" type="button" id="savePricingBtn">Save</button>
+                            <button class="btn btn-soft" type="button" id="clearPricingBtn">Clear</button>
+                        </div>
+                        <p id="pricingStatus" style="font-size:0.85rem; margin-top:12px;"></p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="view-section hidden" id="projectsView">
+                <div class="projects-view-grid">
+                    <article class="card">
+                        <div class="section-title">
+                            <h3>Add New Project</h3>
+                        </div>
+
+                        <form id="projectForm" class="project-form">
+                            <div class="field">
+                                <label for="projectName">Project Name</label>
+                                <input id="projectName" name="projectName" type="text" required>
+                            </div>
+                            <div class="field">
+                                <label for="projectLocation">Location</label>
+                                <input id="projectLocation" name="projectLocation" type="text" required>
+                            </div>
+                            <div class="field">
+                                <label for="projectCategory">Category</label>
+                                <select id="projectCategory" name="projectCategory" required>
+                                    <option value="">Select Category</option>
+                                    <option value="Residential">Residential</option>
+                                    <option value="Commercial">Commercial</option>
+                                    <option value="Interior">Interior</option>
+                                    <option value="Renovation">Renovation</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="projectPhoto">Project Photo</label>
+                                <input id="projectPhoto" name="projectPhoto" type="file" accept="image/*" required>
+                            </div>
+                            <div class="upload-preview" id="projectPreview">Photo preview will appear here</div>
+                            <p id="projectStatus" style="font-size:0.85rem;"></p>
+                            <button class="btn btn-primary" type="submit">Save Project</button>
+                        </form>
+                    </article>
+
+                    <article class="card">
+                        <div class="section-title">
+                            <h3>Uploaded Projects</h3>
+                        </div>
+                        <div id="projectList" class="project-list-grid"></div>
+                    </article>
+                </div>
+            </section>
+
+            <section class="view-section hidden" id="reviewsView">
+                <article class="card">
+                    <div class="section-title">
+                        <h3>User Reviews</h3>
+                    </div>
+                    <div style="display:flex; flex-wrap: wrap; gap: 10px; align-items:center; margin-bottom: 10px;">
+                        <button class="btn btn-soft" type="button" id="importLocalReviewsBtn">Import Local Reviews to DB</button>
+                        <small style="color:#55655d;">Use this after MySQL is configured to move `ms/backend/reviews.json` into the database.</small>
+                    </div>
+                    <p id="reviewStatus" style="font-size:0.85rem; margin-bottom: 10px;"></p>
+                    <div class="reviews-table-wrap">
+                        <table class="reviews-table">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Phone</th>
+                                    <th>Place</th>
+                                    <th>Location</th>
+                                    <th>Rating</th>
+                                    <th>Review</th>
+                                    <th>Date</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reviewTableBody"></tbody>
+                        </table>
+                    </div>
+                </article>
+            </section>
+
+            <section class="view-section hidden" id="leadsView">
+                <article class="card">
+                    <div class="section-title">
+                        <h3>Consultation Leads</h3>
+                    </div>
+                    <p id="leadStatus" style="font-size:0.85rem; margin-bottom: 10px;"></p>
+                    <div class="reviews-table-wrap">
+                        <table class="reviews-table">
+                            <thead>
+                                <tr>
+                                    <th>Quote ID</th>
+                                    <th>Name</th>
+                                    <th>Phone</th>
+                                    <th>Place</th>
+                                    <th>Project Work</th>
+                                    <th>Budget</th>
+                                    <th>Sqft</th>
+                                    <th>Email</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leadTableBody"></tbody>
+                        </table>
+                    </div>
+                </article>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const API_BASE = window.location.protocol === "file:" ? "http://127.0.0.1:5000" : "";
+        const PROJECTS_API_URL = `${API_BASE}/api/projects`;
+        const ADMIN_REVIEWS_API_URL = `${API_BASE}/api/admin/reviews`;
+        const ADMIN_LEADS_API_URL = `${API_BASE}/api/admin/consultations`;
+        const PROJECTS_COMPLETED_API_URL = `${API_BASE}/api/stats/projects-completed`;
+        const SITE_CONTENT_API_URL = `${API_BASE}/api/site-content`;
+        const PRICING_API_URL = `${API_BASE}/api/pricing`;
+        const ADMIN_LOGIN_API_URL = `${API_BASE}/api/admin/login`;
+        const ADMIN_LOGOUT_API_URL = `${API_BASE}/api/admin/logout`;
+        const ADMIN_ME_API_URL = `${API_BASE}/api/admin/me`;
+
+        const authScreen = document.getElementById("authScreen");
+        const adminApp = document.getElementById("adminApp");
+        const loginForm = document.getElementById("loginForm");
+        const authError = document.getElementById("authError");
+        const currentUser = document.getElementById("currentUser");
+        const logoutBtn = document.getElementById("logoutBtn");
+        const menuBtn = document.getElementById("menuBtn");
+        const sidebar = document.getElementById("sidebar");
+        const viewLinks = document.querySelectorAll(".js-view-link");
+        const dashboardView = document.getElementById("dashboardView");
+        const websiteView = document.getElementById("websiteView");
+        const pricingView = document.getElementById("pricingView");
+        const projectsView = document.getElementById("projectsView");
+        const reviewsView = document.getElementById("reviewsView");
+        const leadsView = document.getElementById("leadsView");
+        const pageTitle = document.getElementById("pageTitle");
+        const pageSubtitle = document.getElementById("pageSubtitle");
+        const newProjectBtn = document.getElementById("newProjectBtn");
+        const projectForm = document.getElementById("projectForm");
+        const projectPhotoInput = document.getElementById("projectPhoto");
+        const projectPreview = document.getElementById("projectPreview");
+        const projectStatus = document.getElementById("projectStatus");
+        const projectList = document.getElementById("projectList");
+        const projectCountBadge = document.getElementById("projectCountBadge");
+        const reviewCountBadge = document.getElementById("reviewCountBadge");
+        const leadCountBadge = document.getElementById("leadCountBadge");
+        const reviewTableBody = document.getElementById("reviewTableBody");
+        const reviewStatus = document.getElementById("reviewStatus");
+        const importLocalReviewsBtn = document.getElementById("importLocalReviewsBtn");
+        const leadTableBody = document.getElementById("leadTableBody");
+        const leadStatus = document.getElementById("leadStatus");
+        const projectsCompletedInput = document.getElementById("projectsCompletedInput");
+        const saveProjectsCompletedBtn = document.getElementById("saveProjectsCompletedBtn");
+        const clearProjectsCompletedBtn = document.getElementById("clearProjectsCompletedBtn");
+        const projectsCompletedStatus = document.getElementById("projectsCompletedStatus");
+        const siteOfferInput = document.getElementById("siteOfferInput");
+        const siteOfferExpiryInput = document.getElementById("siteOfferExpiryInput");
+        const saveSiteOfferBtn = document.getElementById("saveSiteOfferBtn");
+        const deleteSiteOfferBtn = document.getElementById("deleteSiteOfferBtn");
+        const resetSiteOfferBtn = document.getElementById("resetSiteOfferBtn");
+        const siteOfferStatus = document.getElementById("siteOfferStatus");
+        const ratePerSqftMinInput = document.getElementById("ratePerSqftMinInput");
+        const ratePerSqftMaxInput = document.getElementById("ratePerSqftMaxInput");
+        const ratePerSqftUpdatedAtInput = document.getElementById("ratePerSqftUpdatedAtInput");
+        const savePricingBtn = document.getElementById("savePricingBtn");
+        const clearPricingBtn = document.getElementById("clearPricingBtn");
+        const pricingStatus = document.getElementById("pricingStatus");
+        const dashboardProjectsCount = document.getElementById("dashboardProjectsCount");
+        const dashboardReviewsCount = document.getElementById("dashboardReviewsCount");
+        const dashboardOfferState = document.getElementById("dashboardOfferState");
+        const dashboardOfferHint = document.getElementById("dashboardOfferHint");
+        const goProjectsBtn = document.getElementById("goProjectsBtn");
+        const goReviewsBtn = document.getElementById("goReviewsBtn");
+        const goContactBtn = document.getElementById("goContactBtn");
+        const goWebsiteBtn = document.getElementById("goWebsiteBtn");
+        const defaultSiteOfferText = "Limited Projects Accepted Monthly - Book Your Slot Now!";
+        let projects = [];
+        let reviews = [];
+        let leads = [];
+
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function formatDate(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return "-";
+            return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+        }
+
+        async function apiFetch(url, options = {}) {
+            const response = await fetch(url, {
+                credentials: "same-origin",
+                ...options
+            });
+            if (response.status === 401) {
+                showLogin();
+                throw new Error("Unauthorized");
+            }
+            return response;
+        }
+
+        function setActiveView(view) {
+            dashboardView.classList.toggle("hidden", view !== "dashboard");
+            websiteView.classList.toggle("hidden", view !== "website");
+            pricingView.classList.toggle("hidden", view !== "pricing");
+            projectsView.classList.toggle("hidden", view !== "projects");
+            reviewsView.classList.toggle("hidden", view !== "reviews");
+            leadsView.classList.toggle("hidden", view !== "leads");
+
+            if (view === "dashboard") {
+                pageTitle.textContent = "Admin Dashboard";
+                pageSubtitle.textContent = "Manage website content, projects, and reviews.";
+            } else if (view === "website") {
+                pageTitle.textContent = "Website Settings";
+                pageSubtitle.textContent = "Manage offer text, timer, and website display settings.";
+            } else if (view === "pricing") {
+                pageTitle.textContent = "Pricing Settings";
+                pageSubtitle.textContent = "Manage ₹/sq ft estimate range shown on the Plans page.";
+            } else if (view === "projects") {
+                pageTitle.textContent = "Project Management";
+                pageSubtitle.textContent = "Upload and manage project portfolio";
+            } else if (view === "reviews") {
+                pageTitle.textContent = "Review Management";
+                pageSubtitle.textContent = "View and delete user reviews";
+            } else {
+                pageTitle.textContent = "Lead Management";
+                pageSubtitle.textContent = "View consultation requests submitted from the website.";
+            }
+
+            viewLinks.forEach((link) => {
+                link.classList.toggle("active", link.dataset.view === view);
+            });
+        }
+
+        function updateProjectCount() {
+            projectCountBadge.textContent = String(projects.length);
+            if (dashboardProjectsCount) dashboardProjectsCount.textContent = String(projects.length);
+        }
+
+        function updateReviewCount() {
+            reviewCountBadge.textContent = String(reviews.length);
+            if (dashboardReviewsCount) dashboardReviewsCount.textContent = String(reviews.length);
+        }
+
+        function updateLeadCount() {
+            if (leadCountBadge) leadCountBadge.textContent = String(leads.length);
+        }
+
+        function setOfferDashboardState(offerText) {
+            const trimmed = String(offerText ?? "").trim();
+            const isDefault = !trimmed || trimmed === defaultSiteOfferText;
+            if (dashboardOfferState) dashboardOfferState.textContent = isDefault ? "Default" : "Custom";
+            if (dashboardOfferHint) {
+                dashboardOfferHint.textContent = isDefault
+                    ? "Using the default website banner text"
+                    : `${trimmed.length} characters live on the site`;
+            }
+        }
+
+        function toLocalDateTimeInputValue(isoString) {
+            if (!isoString) return "";
+            const date = new Date(isoString);
+            if (Number.isNaN(date.getTime())) return "";
+            const pad = (value) => String(value).padStart(2, "0");
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+        }
+
+        function toProjectImageUrl(photoUrl) {
+            if (!photoUrl) return "";
+            if (photoUrl.startsWith("http://") || photoUrl.startsWith("https://")) return photoUrl;
+            if (photoUrl.startsWith("/")) return photoUrl;
+            return `/${photoUrl}`;
+        }
+
+        function renderProjects() {
+            if (!projects.length) {
+                projectList.innerHTML = "<div class=\"empty-projects\">No projects added yet.</div>";
+                updateProjectCount();
+                return;
+            }
+
+            projectList.innerHTML = projects.map((project) => {
+                const safeName = escapeHtml(project.project_name);
+                const safeLocation = escapeHtml(project.location);
+                const safeCategory = escapeHtml(project.category);
+                const safeImage = escapeHtml(encodeURI(toProjectImageUrl(project.photo_url)));
+                return `
+                    <article class="project-item">
+                        <a class="project-item-image-link" href="${safeImage}" target="_blank" rel="noopener noreferrer" aria-label="Open full image: ${safeName}">
+                            <img class="project-item-image" src="${safeImage}" alt="${safeName}">
+                        </a>
+                        <div class="project-item-body">
+                            <span class="project-tag">${safeCategory}</span>
+                            <h4>${safeName}</h4>
+                            <div class="project-meta">
+                                <span>Location: ${safeLocation}</span>
+                                <span>Added: ${formatDate(project.created_at)}</span>
+                            </div>
+                            <button class="btn btn-soft" type="button" data-delete-id="${project.id}">Delete</button>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+            updateProjectCount();
+        }
+
+        async function loadProjects() {
+            try {
+                const response = await apiFetch(PROJECTS_API_URL, { cache: "no-store" });
+                if (!response.ok) throw new Error("Failed to fetch projects");
+                const data = await response.json();
+                projects = Array.isArray(data.projects) ? data.projects : [];
+            } catch (error) {
+                projects = [];
+                if (projectStatus) projectStatus.textContent = "Could not load projects from server.";
+            }
+            renderProjects();
+        }
+
+        function renderReviews() {
+            if (!reviews.length) {
+                reviewTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="8" style="text-align:center; color:#55655d;">No reviews found.</td>
+                    </tr>
+                `;
+                updateReviewCount();
+                return;
+            }
+
+            reviewTableBody.innerHTML = reviews.map((review) => {
+                const safeName = escapeHtml(review.name);
+                const safePhone = escapeHtml(review.phone);
+                const safePlace = escapeHtml(review.place_name);
+                const safeLocation = escapeHtml(review.location);
+                const safeReviewText = escapeHtml(review.review_text);
+                const safeRating = Math.max(1, Math.min(5, Number(review.rating) || 1));
+                return `
+                    <tr>
+                        <td>${safeName}</td>
+                        <td>${safePhone}</td>
+                        <td>${safePlace}</td>
+                        <td>${safeLocation}</td>
+                        <td>${safeRating}/5</td>
+                        <td class="review-text-cell">${safeReviewText}</td>
+                        <td>${formatDate(review.created_at)}</td>
+                        <td><button class="btn btn-soft" type="button" data-delete-review-id="${review.id}">Delete</button></td>
+                    </tr>
+                `;
+            }).join("");
+            updateReviewCount();
+        }
+
+        async function loadAdminReviews() {
+            try {
+                const response = await apiFetch(ADMIN_REVIEWS_API_URL, { cache: "no-store" });
+                if (!response.ok) throw new Error("Failed to fetch reviews");
+                const data = await response.json();
+                reviews = Array.isArray(data.reviews) ? data.reviews : [];
+                if (reviewStatus) {
+                    reviewStatus.textContent = data?.storage === "file"
+                        ? "Reviews loaded from local file (MySQL not configured)."
+                        : "";
+                }
+            } catch (error) {
+                reviews = [];
+                if (reviewStatus) reviewStatus.textContent = "Could not load reviews from server.";
+            }
+            renderReviews();
+        }
+
+        async function importLocalReviewsToDb() {
+            if (!importLocalReviewsBtn) return;
+            const confirmed = confirm("Import local file reviews (ms/backend/reviews.json) into MySQL now?");
+            if (!confirmed) return;
+
+            const originalText = importLocalReviewsBtn.textContent;
+            importLocalReviewsBtn.textContent = "Importing...";
+            importLocalReviewsBtn.disabled = true;
+            if (reviewStatus) reviewStatus.textContent = "";
+
+            try {
+                const response = await apiFetch(`${ADMIN_REVIEWS_API_URL}/import-file`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ delete_after: true })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || "Import failed");
+                if (reviewStatus) {
+                    reviewStatus.textContent = `Import completed. Imported: ${Number(data.imported || 0)}, Skipped: ${Number(data.skipped || 0)}.`;
+                }
+                await loadAdminReviews();
+            } catch (error) {
+                if (reviewStatus) reviewStatus.textContent = error.message || "Could not import reviews.";
+            } finally {
+                importLocalReviewsBtn.textContent = originalText;
+                importLocalReviewsBtn.disabled = false;
+            }
+        }
+
+        function renderLeads() {
+            if (!leads.length) {
+                leadTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="9" style="text-align:center; color:#55655d;">No consultation leads found.</td>
+                    </tr>
+                `;
+                updateLeadCount();
+                return;
+            }
+
+            leadTableBody.innerHTML = leads.map((lead) => {
+                const safeQuoteId = escapeHtml(lead.quote_id || "-");
+                const safeName = escapeHtml(lead.name || "-");
+                const safePhone = escapeHtml(lead.phone || "-");
+                const safePlace = escapeHtml(lead.place_name || "-");
+                const safeProjectWork = escapeHtml(lead.project_work || "-");
+                const safeBudget = lead.budget ? `Rs ${escapeHtml(String(lead.budget))}` : "-";
+                const safeSqft = lead.sqft ? escapeHtml(String(lead.sqft)) : "-";
+                const safeEmail = lead.email ? escapeHtml(lead.email) : "-";
+                return `
+                    <tr>
+                        <td>${safeQuoteId}</td>
+                        <td>${safeName}</td>
+                        <td>${safePhone}</td>
+                        <td>${safePlace}</td>
+                        <td>${safeProjectWork}</td>
+                        <td>${safeBudget}</td>
+                        <td>${safeSqft}</td>
+                        <td>${safeEmail}</td>
+                        <td>${formatDate(lead.created_at)}</td>
+                    </tr>
+                `;
+            }).join("");
+            updateLeadCount();
+        }
+
+        async function loadAdminLeads() {
+            try {
+                const response = await apiFetch(ADMIN_LEADS_API_URL, { cache: "no-store" });
+                if (!response.ok) throw new Error("Failed to fetch leads");
+                const data = await response.json();
+                leads = Array.isArray(data.consultations) ? data.consultations : [];
+                if (leadStatus) leadStatus.textContent = "";
+            } catch (error) {
+                leads = [];
+                if (leadStatus) leadStatus.textContent = "Could not load consultation leads from server.";
+            }
+            renderLeads();
+        }
+
+        async function loadProjectsCompletedOverride() {
+            try {
+                const response = await apiFetch(PROJECTS_COMPLETED_API_URL, { cache: "no-store" });
+                if (!response.ok) throw new Error("Failed to fetch setting");
+                const data = await response.json();
+                const value = Number.isFinite(Number(data.value)) ? Number(data.value) : null;
+                projectsCompletedInput.value = value === null ? "" : String(value);
+                if (projectsCompletedStatus) {
+                    projectsCompletedStatus.textContent = value === null
+                        ? "Using auto project count on website."
+                        : `Manual override is active: ${value}`;
+                }
+            } catch (error) {
+                if (projectsCompletedStatus) projectsCompletedStatus.textContent = "Could not load project count setting.";
+            }
+        }
+
+        async function loadSiteContent() {
+	            try {
+	                const response = await apiFetch(SITE_CONTENT_API_URL, { cache: "no-store" });
+	                if (!response.ok) throw new Error("Failed to fetch site content");
+	                const data = await response.json();
+	                const offerText = (data.offer_text || defaultSiteOfferText).trim();
+	                if (siteOfferInput) siteOfferInput.value = offerText;
+	                if (siteOfferExpiryInput) siteOfferExpiryInput.value = toLocalDateTimeInputValue(data.offer_expires_at);
+	                if (siteOfferStatus) {
+	                    siteOfferStatus.textContent = data?.storage === "file"
+	                        ? "Offer settings are being stored locally (MySQL not configured)."
+	                        : "";
+	                }
+	                setOfferDashboardState(offerText);
+	            } catch (error) {
+	                if (siteOfferInput) siteOfferInput.value = defaultSiteOfferText;
+	                if (siteOfferExpiryInput) siteOfferExpiryInput.value = "";
+	                if (siteOfferStatus) siteOfferStatus.textContent = "Could not load website offer text.";
+                setOfferDashboardState(defaultSiteOfferText);
+            }
+        }
+
+        function todayIsoDate() {
+            const date = new Date();
+            const pad = (value) => String(value).padStart(2, "0");
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+        }
+
+        async function loadPricingSettings() {
+            if (!ratePerSqftMinInput || !ratePerSqftMaxInput) return;
+            if (pricingStatus) pricingStatus.textContent = "Loading pricing settings...";
+            try {
+                const response = await apiFetch(PRICING_API_URL, { cache: "no-store" });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || "Failed to load pricing");
+                ratePerSqftMinInput.value = data?.rate_per_sqft_min ? String(data.rate_per_sqft_min) : "";
+                ratePerSqftMaxInput.value = data?.rate_per_sqft_max ? String(data.rate_per_sqft_max) : "";
+                if (ratePerSqftUpdatedAtInput) {
+                    ratePerSqftUpdatedAtInput.value = (data?.updated_at || "").trim();
+                }
+                if (pricingStatus) {
+                    pricingStatus.textContent = data?.storage === "file"
+                        ? "Pricing loaded (stored locally)."
+                        : "";
+                }
+            } catch (error) {
+                if (pricingStatus) pricingStatus.textContent = error.message || "Could not load pricing settings.";
+            }
+        }
+
+        async function savePricingSettings() {
+            if (!ratePerSqftMinInput || !ratePerSqftMaxInput) return;
+            const minValue = ratePerSqftMinInput.value.trim();
+            const maxValue = ratePerSqftMaxInput.value.trim();
+            const updatedAt = (ratePerSqftUpdatedAtInput?.value || "").trim() || todayIsoDate();
+
+            if (!minValue || !maxValue) {
+                if (pricingStatus) pricingStatus.textContent = "Enter both min and max values (or use Clear).";
+                return;
+            }
+
+            if (pricingStatus) pricingStatus.textContent = "Saving pricing...";
+            try {
+                const response = await apiFetch(PRICING_API_URL, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        rate_per_sqft_min: Number(minValue),
+                        rate_per_sqft_max: Number(maxValue),
+                        updated_at: updatedAt
+                    })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || "Save failed");
+                if (pricingStatus) {
+                    pricingStatus.textContent = data?.storage === "file"
+                        ? "Pricing updated (stored locally)."
+                        : "Pricing updated successfully.";
+                }
+            } catch (error) {
+                if (pricingStatus) pricingStatus.textContent = error.message || "Could not save pricing.";
+            }
+        }
+
+        async function clearPricingSettings() {
+            if (pricingStatus) pricingStatus.textContent = "Clearing pricing...";
+            try {
+                const response = await apiFetch(PRICING_API_URL, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ rate_per_sqft_min: null, rate_per_sqft_max: null })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || "Clear failed");
+                if (ratePerSqftMinInput) ratePerSqftMinInput.value = "";
+                if (ratePerSqftMaxInput) ratePerSqftMaxInput.value = "";
+                if (ratePerSqftUpdatedAtInput) ratePerSqftUpdatedAtInput.value = "";
+                if (pricingStatus) {
+                    pricingStatus.textContent = data?.storage === "file"
+                        ? "Pricing cleared (stored locally)."
+                        : "Pricing cleared.";
+                }
+            } catch (error) {
+                if (pricingStatus) pricingStatus.textContent = error.message || "Could not clear pricing.";
+            }
+        }
+
+        function showAdmin(userName) {
+            currentUser.textContent = userName || "Admin";
+            authScreen.classList.add("hidden");
+            adminApp.classList.remove("hidden");
+            loadProjects();
+            loadAdminReviews();
+            loadAdminLeads();
+            loadProjectsCompletedOverride();
+            loadSiteContent();
+            setActiveView("dashboard");
+        }
+
+        function showLogin() {
+            authScreen.classList.remove("hidden");
+            adminApp.classList.add("hidden");
+        }
+
+        async function bootAuth() {
+            try {
+                const response = await fetch(ADMIN_ME_API_URL, { credentials: "same-origin" });
+                if (!response.ok) {
+                    showLogin();
+                    return;
+                }
+                const data = await response.json();
+                if (!data.authenticated) {
+                    showLogin();
+                    return;
+                }
+                showAdmin(data.user);
+            } catch (error) {
+                showLogin();
+            }
+        }
+
+        loginForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const username = loginForm.username.value.trim();
+            const password = loginForm.password.value;
+
+            try {
+                const response = await fetch(ADMIN_LOGIN_API_URL, {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, password })
+                });
+                if (!response.ok) throw new Error("Invalid credentials");
+                const data = await response.json();
+                authError.textContent = "";
+                loginForm.reset();
+                showAdmin(data.user);
+            } catch (error) {
+                authError.textContent = "Invalid username or password.";
+            }
+        });
+
+        logoutBtn.addEventListener("click", async () => {
+            try {
+                await fetch(ADMIN_LOGOUT_API_URL, {
+                    method: "POST",
+                    credentials: "same-origin"
+                });
+            } catch (error) {
+                // best-effort logout
+            }
+            sidebar.classList.remove("open");
+            showLogin();
+        });
+
+        viewLinks.forEach((link) => {
+            link.addEventListener("click", (event) => {
+                const selectedView = link.dataset.view;
+                if (!selectedView) return;
+                event.preventDefault();
+                setActiveView(selectedView);
+                if (selectedView === "reviews") loadAdminReviews();
+                if (selectedView === "leads") loadAdminLeads();
+                if (selectedView === "pricing") loadPricingSettings();
+                sidebar.classList.remove("open");
+            });
+        });
+
+        if (savePricingBtn) {
+            savePricingBtn.addEventListener("click", savePricingSettings);
+        }
+
+        if (clearPricingBtn) {
+            clearPricingBtn.addEventListener("click", clearPricingSettings);
+        }
+
+        newProjectBtn.addEventListener("click", () => {
+            setActiveView("projects");
+        });
+
+        if (goProjectsBtn) {
+            goProjectsBtn.addEventListener("click", () => setActiveView("projects"));
+        }
+
+        if (goReviewsBtn) {
+            goReviewsBtn.addEventListener("click", () => setActiveView("reviews"));
+        }
+
+        if (goContactBtn) {
+            goContactBtn.addEventListener("click", () => window.open("contact.html#contact", "_blank"));
+        }
+
+        if (goWebsiteBtn) {
+            goWebsiteBtn.addEventListener("click", () => window.open("index.html", "_blank"));
+        }
+
+        projectPhotoInput.addEventListener("change", () => {
+            const file = projectPhotoInput.files[0];
+            if (!file) {
+                projectPreview.textContent = "Photo preview will appear here";
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                const src = String(reader.result || "");
+                const safeSrc = escapeHtml(src);
+                projectPreview.innerHTML = `
+                    <a class="project-item-image-link" href="${safeSrc}" target="_blank" rel="noopener noreferrer" aria-label="Open full preview image">
+                        <img src="${safeSrc}" alt="Project preview">
+                    </a>
+                `;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        projectForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const selectedPhoto = projectPhotoInput.files[0];
+            if (!selectedPhoto) {
+                alert("Please upload a project photo.");
+                return;
+            }
+
+            const project_name = projectForm.projectName.value.trim();
+            const location = projectForm.projectLocation.value.trim();
+            const category = projectForm.projectCategory.value;
+            const formData = new FormData();
+            formData.append("project_name", project_name);
+            formData.append("location", location);
+            formData.append("category", category);
+            formData.append("photo", selectedPhoto);
+
+            const saveBtn = projectForm.querySelector("button[type='submit']");
+            const oldText = saveBtn ? saveBtn.innerText : "Save Project";
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.innerText = "Saving...";
+            }
+            if (projectStatus) projectStatus.textContent = "";
+
+            try {
+                const response = await apiFetch(PROJECTS_API_URL, {
+                    method: "POST",
+                    body: formData
+                });
+                if (!response.ok) {
+                    throw new Error("Project save failed");
+                }
+                if (projectStatus) projectStatus.textContent = "Project saved successfully.";
+                projectForm.reset();
+                projectPreview.textContent = "Photo preview will appear here";
+                await loadProjects();
+            } catch (error) {
+                if (projectStatus) projectStatus.textContent = "Could not save project. Check backend/DB.";
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.innerText = oldText;
+                }
+            }
+        });
+
+        projectList.addEventListener("click", async (event) => {
+            const button = event.target.closest("[data-delete-id]");
+            if (!button) return;
+            const projectId = button.getAttribute("data-delete-id");
+            if (!projectId) return;
+
+            try {
+                const response = await apiFetch(`${PROJECTS_API_URL}/${projectId}`, {
+                    method: "DELETE"
+                });
+                if (!response.ok) throw new Error("Delete failed");
+                await loadProjects();
+            } catch (error) {
+                if (projectStatus) projectStatus.textContent = "Could not delete project.";
+            }
+        });
+
+        reviewTableBody.addEventListener("click", async (event) => {
+            const button = event.target.closest("[data-delete-review-id]");
+            if (!button) return;
+            const reviewId = button.getAttribute("data-delete-review-id");
+            if (!reviewId) return;
+
+            try {
+                const response = await apiFetch(`${ADMIN_REVIEWS_API_URL}/${reviewId}`, {
+                    method: "DELETE"
+                });
+                if (!response.ok) throw new Error("Delete failed");
+                const data = await response.json().catch(() => ({}));
+                if (reviewStatus) {
+                    reviewStatus.textContent = data?.storage === "file"
+                        ? "Review deleted (local file)."
+                        : "Review deleted.";
+                }
+                await loadAdminReviews();
+            } catch (error) {
+                if (reviewStatus) reviewStatus.textContent = "Could not delete review.";
+            }
+        });
+
+        if (importLocalReviewsBtn) {
+            importLocalReviewsBtn.addEventListener("click", importLocalReviewsToDb);
+        }
+
+        saveProjectsCompletedBtn.addEventListener("click", async () => {
+            const value = projectsCompletedInput.value.trim();
+            if (value === "") {
+                if (projectsCompletedStatus) projectsCompletedStatus.textContent = "Enter a number or click Use Auto Count.";
+                return;
+            }
+
+            try {
+                const response = await apiFetch(PROJECTS_COMPLETED_API_URL, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ value: Number(value) })
+                });
+                if (!response.ok) throw new Error("Save failed");
+                if (projectsCompletedStatus) projectsCompletedStatus.textContent = `Manual override saved: ${Number(value)}`;
+            } catch (error) {
+                if (projectsCompletedStatus) projectsCompletedStatus.textContent = "Could not save override.";
+            }
+        });
+
+        clearProjectsCompletedBtn.addEventListener("click", async () => {
+            try {
+                const response = await apiFetch(PROJECTS_COMPLETED_API_URL, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ value: null })
+                });
+                if (!response.ok) throw new Error("Clear failed");
+                projectsCompletedInput.value = "";
+                if (projectsCompletedStatus) projectsCompletedStatus.textContent = "Auto count restored.";
+            } catch (error) {
+                if (projectsCompletedStatus) projectsCompletedStatus.textContent = "Could not clear override.";
+            }
+        });
+
+	        async function saveSiteOffer(offerText, offerExpiresAt) {
+	            if (siteOfferStatus) siteOfferStatus.textContent = "Saving website offer...";
+	            try {
+	                const response = await apiFetch(SITE_CONTENT_API_URL, {
+	                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        offer_text: offerText,
+                        offer_expires_at: offerExpiresAt || null
+                    })
+                });
+	                const data = await response.json().catch(() => ({}));
+	                if (!response.ok) throw new Error(data.error || "Failed to save offer text");
+	                const savedOffer = (data.offer_text || defaultSiteOfferText).trim();
+	                if (siteOfferInput) siteOfferInput.value = savedOffer;
+	                if (siteOfferExpiryInput) {
+	                    siteOfferExpiryInput.value = toLocalDateTimeInputValue(data.offer_expires_at);
+	                }
+	                setOfferDashboardState(savedOffer);
+	                if (siteOfferStatus) {
+	                    siteOfferStatus.textContent = data?.storage === "file"
+	                        ? "Website offer updated (stored locally)."
+	                        : "Website offer updated successfully.";
+	                }
+	            } catch (error) {
+	                if (siteOfferStatus) siteOfferStatus.textContent = error.message || "Could not save website offer.";
+	            }
+	        }
+
+        if (saveSiteOfferBtn) {
+            saveSiteOfferBtn.addEventListener("click", async () => {
+                const rawExpiry = (siteOfferExpiryInput?.value || "").trim();
+                const expiryIso = rawExpiry ? new Date(rawExpiry).toISOString() : null;
+                await saveSiteOffer((siteOfferInput?.value || "").trim() || defaultSiteOfferText, expiryIso);
+            });
+        }
+
+        if (deleteSiteOfferBtn) {
+            deleteSiteOfferBtn.addEventListener("click", async () => {
+                if (siteOfferInput) siteOfferInput.value = defaultSiteOfferText;
+                if (siteOfferExpiryInput) siteOfferExpiryInput.value = "";
+                await saveSiteOffer(defaultSiteOfferText, null);
+                if (siteOfferStatus) siteOfferStatus.textContent = "Custom offer removed. Default message restored.";
+            });
+        }
+
+        if (resetSiteOfferBtn) {
+            resetSiteOfferBtn.addEventListener("click", async () => {
+                if (siteOfferInput) siteOfferInput.value = defaultSiteOfferText;
+                if (siteOfferExpiryInput) siteOfferExpiryInput.value = "";
+                if (siteOfferStatus) siteOfferStatus.textContent = "Default text loaded into the form. Click Save Offer to publish it.";
+            });
+        }
+
+        menuBtn.addEventListener("click", () => {
+            sidebar.classList.toggle("open");
+        });
+
+        document.addEventListener("click", (event) => {
+            if (window.innerWidth > 840) return;
+            const clickInsideSidebar = sidebar.contains(event.target);
+            const clickOnMenuBtn = menuBtn.contains(event.target);
+            if (!clickInsideSidebar && !clickOnMenuBtn) {
+                sidebar.classList.remove("open");
+            }
+        });
+
+        bootAuth();
+    </script>
+</body>
+</html>
+

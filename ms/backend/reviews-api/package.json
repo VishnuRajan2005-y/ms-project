@@ -1,0 +1,15 @@
+{
+  "name": "ms-backend-reviews-api",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Optional Node.js Reviews API (Express + MySQL2) for the MS site.",
+  "main": "reviews-api.js",
+  "scripts": {
+    "start": "node reviews-api.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "mysql2": "^3.11.5"
+  }
+}

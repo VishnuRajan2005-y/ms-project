@@ -1,0 +1,113 @@
+"""a = 125
+b = a
+result = 0
+for i in range(len(str(a))):
+    
+    if b <= 0 :
+        break
+    reminder = b % 10
+    result = result + reminder 
+    b = b // 10
+print(f'sum of digits in {a} is {result} , reversed form : {str(a)[::-1]}') """
+
+#print(not((125<45.9)&(6*2<=13)))
+
+
+"""for i in range(1,1001):
+    if i > 1 :
+        for j in range(2,i):
+            if i % j == 0:
+                break
+        else:
+            print(i)"""
+"""import tkinter as tk
+from tkinter import messagebox
+#def on_button_click():
+    #messagebox.showinfo("button click","you clicked the button!")
+window = tk.Tk()
+window.title("My GUI Application")
+
+def faren_to_cel():
+    input_value = f.get()
+    fa = int(input_value) * 9/5 + 32
+    label1.config(text="Celsius is: " + str(fa))
+
+def cel_to_faren():
+    input_value = f.get()
+    ce = (int(input_value) - 32) * 5/9
+    label2.config(text="Farenheat is : " + str(ce))
+
+
+    
+f = tk.Entry(window)
+f.pack()
+
+#c = tk.Entry(window)
+#c.pack()
+
+button1 = tk.Button(window,text="Convert F to C",command=faren_to_cel)
+button1.pack()
+
+button2 = tk.Button(window,text="Conver C To F",command=cel_to_faren)
+button2.pack()
+
+label1 = tk.Label(window,text="")
+label1.pack()
+
+label2 = tk.Label(window,text="")
+label2.pack()
+
+#button = tk.Button(window,text="Click Me!",command=on_button_click)
+#button.pack()
+window.mainloop() """
+
+"""from turtle import Turtle
+
+t = Turtle()
+for i in range(6):
+    t.forward(100)
+    t.right(60) """
+        
+'''from tkinter import messagebox
+import tkinter as tk
+
+window = tk.Tk()
+window.title("Factorial Calculator")
+def factorial():
+    input_value = f.get()
+    input_value = int(input_value)
+    if input_value == (0 or 1):
+        result = 1
+    else:
+        result = 1
+        for i in range(2,input_value+1):
+            result = result * i
+    label.config(text=str(result))
+    
+f = tk.Entry(window)
+f.pack()
+
+label = tk.Label(window,text="")
+label.pack()
+
+button = tk.Button(window,text="Calculate Factorial",command=factorial) 
+button.pack()
+
+window.mainloop() '''
+
+
+"""def decc_to_bin(num):
+    result = ""
+    while num > 0:
+        reminder = num % 2
+        result = result + str(reminder)
+        num = num // 2
+    print(result[::-1])
+decc_to_bin(10) """
+
+k = 4
+for i in range(4):
+    for j in range(k):
+        print("1",end=" ")
+    print()
+    k = k - 1

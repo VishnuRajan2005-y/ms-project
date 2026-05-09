@@ -758,6 +758,65 @@
             border-radius: 999px;
             padding: 8px 12px;
             white-space: nowrap;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .user-chip:hover {
+            background: #f0f6f2;
+            border-color: #c7d4cb;
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(18, 25, 22, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            z-index: 1000;
+        }
+
+        .overlay-card {
+            width: min(520px, 100%);
+            background: white;
+            border-radius: 18px;
+            border: 1px solid var(--border);
+            box-shadow: 0 18px 50px rgba(18, 25, 22, 0.22);
+            overflow: hidden;
+        }
+
+        .overlay-head {
+            padding: 16px 18px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .overlay-head h3 {
+            font-size: 1rem;
+            margin: 0;
+        }
+
+        .overlay-body {
+            padding: 16px 18px 18px;
+        }
+
+        .overlay-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .overlay-error {
+            font-size: 0.85rem;
+            color: var(--danger);
+            min-height: 18px;
         }
 
         @media (max-width: 1080px) {
@@ -841,7 +900,7 @@
                 <button class="btn btn-primary" type="submit">Sign In</button>
                 <p class="auth-error" id="authError"></p>
             </form>
-            <p class="login-hint">Admin credentials are configured on the server using environment variables.</p>
+            <p class="login-hint">Tip: After signing in, click your username (top-right) to change admin username/password.</p>
         </div>
     </section>
 
@@ -881,6 +940,40 @@
                     <button class="btn btn-primary" type="button" id="newProjectBtn">+ New Project</button>
                 </div>
             </header>
+
+            <div class="overlay hidden" id="credentialsOverlay" role="dialog" aria-modal="true" aria-labelledby="credentialsTitle">
+                <div class="overlay-card">
+                    <div class="overlay-head">
+                        <h3 id="credentialsTitle">Edit Admin Credentials</h3>
+                        <button class="btn btn-soft" type="button" id="credentialsCloseBtn">Close</button>
+                    </div>
+                    <div class="overlay-body">
+                        <form id="credentialsForm">
+                            <div class="field">
+                                <label for="credCurrentPassword">Current Password</label>
+                                <input id="credCurrentPassword" name="current_password" type="password" autocomplete="current-password" required>
+                            </div>
+                            <div class="field">
+                                <label for="credUsername">New Username</label>
+                                <input id="credUsername" name="username" type="text" autocomplete="username">
+                            </div>
+                            <div class="field">
+                                <label for="credPassword">New Password</label>
+                                <input id="credPassword" name="password" type="password" autocomplete="new-password">
+                            </div>
+                            <div class="field">
+                                <label for="credPassword2">Confirm New Password</label>
+                                <input id="credPassword2" name="password2" type="password" autocomplete="new-password">
+                            </div>
+                            <p class="overlay-error" id="credentialsError"></p>
+                            <div class="overlay-actions">
+                                <button class="btn btn-soft" type="button" id="credentialsCancelBtn">Cancel</button>
+                                <button class="btn btn-primary" type="submit" id="credentialsSaveBtn">Save</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
 
             <section class="dashboard-grid view-section" id="dashboardView">
                 <article class="card metric">
@@ -1095,6 +1188,10 @@
                     <div class="section-title">
                         <h3>Consultation Leads</h3>
                     </div>
+                    <div style="display:flex; flex-wrap:wrap; gap: 10px; align-items:center; margin-bottom: 10px;">
+                        <button class="btn btn-soft" type="button" id="toggleCompletedLeadsBtn" aria-pressed="false" title="Show completed leads">✓ Completed</button>
+                        <small style="color:#55655d;">Toggle to show/hide completed leads.</small>
+                    </div>
                     <p id="leadStatus" style="font-size:0.85rem; margin-bottom: 10px;"></p>
                     <div class="reviews-table-wrap">
                         <table class="reviews-table">
@@ -1109,6 +1206,8 @@
                                     <th>Sqft</th>
                                     <th>Email</th>
                                     <th>Date</th>
+                                    <th>Completed</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
                             <tbody id="leadTableBody"></tbody>
@@ -1130,6 +1229,7 @@
         const ADMIN_LOGIN_API_URL = `${API_BASE}/api/admin/login`;
         const ADMIN_LOGOUT_API_URL = `${API_BASE}/api/admin/logout`;
         const ADMIN_ME_API_URL = `${API_BASE}/api/admin/me`;
+        const ADMIN_CREDENTIALS_API_URL = `${API_BASE}/api/admin/credentials`;
 
         const authScreen = document.getElementById("authScreen");
         const adminApp = document.getElementById("adminApp");
@@ -1137,6 +1237,15 @@
         const authError = document.getElementById("authError");
         const currentUser = document.getElementById("currentUser");
         const logoutBtn = document.getElementById("logoutBtn");
+        const credentialsOverlay = document.getElementById("credentialsOverlay");
+        const credentialsForm = document.getElementById("credentialsForm");
+        const credentialsError = document.getElementById("credentialsError");
+        const credentialsCloseBtn = document.getElementById("credentialsCloseBtn");
+        const credentialsCancelBtn = document.getElementById("credentialsCancelBtn");
+        const credCurrentPassword = document.getElementById("credCurrentPassword");
+        const credUsername = document.getElementById("credUsername");
+        const credPassword = document.getElementById("credPassword");
+        const credPassword2 = document.getElementById("credPassword2");
         const menuBtn = document.getElementById("menuBtn");
         const sidebar = document.getElementById("sidebar");
         const viewLinks = document.querySelectorAll(".js-view-link");
@@ -1162,6 +1271,7 @@
         const importLocalReviewsBtn = document.getElementById("importLocalReviewsBtn");
         const leadTableBody = document.getElementById("leadTableBody");
         const leadStatus = document.getElementById("leadStatus");
+        const toggleCompletedLeadsBtn = document.getElementById("toggleCompletedLeadsBtn");
         const projectsCompletedInput = document.getElementById("projectsCompletedInput");
         const saveProjectsCompletedBtn = document.getElementById("saveProjectsCompletedBtn");
         const clearProjectsCompletedBtn = document.getElementById("clearProjectsCompletedBtn");
@@ -1190,6 +1300,7 @@
         let projects = [];
         let reviews = [];
         let leads = [];
+        let showCompletedLeads = false;
 
         function escapeHtml(value) {
             return String(value ?? "")
@@ -1262,7 +1373,11 @@
         }
 
         function updateLeadCount() {
-            if (leadCountBadge) leadCountBadge.textContent = String(leads.length);
+            if (!leadCountBadge) return;
+            const visible = showCompletedLeads
+                ? leads.length
+                : leads.filter((lead) => !lead?.completed_at).length;
+            leadCountBadge.textContent = String(visible);
         }
 
         function setOfferDashboardState(offerText) {
@@ -1419,17 +1534,22 @@
         }
 
         function renderLeads() {
-            if (!leads.length) {
+            const visibleLeads = showCompletedLeads
+                ? leads
+                : leads.filter((lead) => !lead?.completed_at);
+
+            if (!visibleLeads.length) {
                 leadTableBody.innerHTML = `
                     <tr>
-                        <td colspan="9" style="text-align:center; color:#55655d;">No consultation leads found.</td>
+                        <td colspan="11" style="text-align:center; color:#55655d;">No consultation leads found.</td>
                     </tr>
                 `;
                 updateLeadCount();
                 return;
             }
 
-            leadTableBody.innerHTML = leads.map((lead) => {
+            leadTableBody.innerHTML = visibleLeads.map((lead) => {
+                const leadId = escapeHtml(String(lead.id ?? ""));
                 const safeQuoteId = escapeHtml(lead.quote_id || "-");
                 const safeName = escapeHtml(lead.name || "-");
                 const safePhone = escapeHtml(lead.phone || "-");
@@ -1438,8 +1558,13 @@
                 const safeBudget = lead.budget ? `Rs ${escapeHtml(String(lead.budget))}` : "-";
                 const safeSqft = lead.sqft ? escapeHtml(String(lead.sqft)) : "-";
                 const safeEmail = lead.email ? escapeHtml(lead.email) : "-";
+                const completedAt = lead.completed_at || null;
+                const isCompleted = Boolean(completedAt);
+                const completedCell = isCompleted ? "✓" : "-";
+                const toggleLabel = isCompleted ? "Undo" : "Done";
+                const rowStyle = isCompleted ? "opacity:0.7;" : "";
                 return `
-                    <tr>
+                    <tr style="${rowStyle}">
                         <td>${safeQuoteId}</td>
                         <td>${safeName}</td>
                         <td>${safePhone}</td>
@@ -1449,6 +1574,11 @@
                         <td>${safeSqft}</td>
                         <td>${safeEmail}</td>
                         <td>${formatDate(lead.created_at)}</td>
+                        <td>${completedCell}</td>
+                        <td style="display:flex; gap: 8px; align-items:center;">
+                            <button class="btn btn-soft" type="button" data-toggle-complete-lead-id="${leadId}" data-lead-completed="${isCompleted ? "1" : "0"}" title="Mark lead as completed">${toggleLabel}</button>
+                            <button class="btn btn-soft" type="button" data-delete-lead-id="${leadId}" title="Delete lead">Delete</button>
+                        </td>
                     </tr>
                 `;
             }).join("");
@@ -1467,6 +1597,14 @@
                 if (leadStatus) leadStatus.textContent = "Could not load consultation leads from server.";
             }
             renderLeads();
+        }
+
+        if (toggleCompletedLeadsBtn) {
+            toggleCompletedLeadsBtn.addEventListener("click", () => {
+                showCompletedLeads = !showCompletedLeads;
+                toggleCompletedLeadsBtn.setAttribute("aria-pressed", showCompletedLeads ? "true" : "false");
+                renderLeads();
+            });
         }
 
         async function loadProjectsCompletedOverride() {
@@ -1663,6 +1801,73 @@
             showLogin();
         });
 
+        function openCredentialsEditor() {
+            if (!credentialsOverlay) return;
+            if (credentialsError) credentialsError.textContent = "";
+            if (credUsername) credUsername.value = (currentUser?.textContent || "").trim();
+            if (credCurrentPassword) credCurrentPassword.value = "";
+            if (credPassword) credPassword.value = "";
+            if (credPassword2) credPassword2.value = "";
+            credentialsOverlay.classList.remove("hidden");
+            setTimeout(() => credCurrentPassword?.focus(), 0);
+        }
+
+        function closeCredentialsEditor() {
+            if (!credentialsOverlay) return;
+            credentialsOverlay.classList.add("hidden");
+        }
+
+        currentUser.addEventListener("click", () => {
+            openCredentialsEditor();
+        });
+
+        credentialsCloseBtn?.addEventListener("click", closeCredentialsEditor);
+        credentialsCancelBtn?.addEventListener("click", closeCredentialsEditor);
+        credentialsOverlay?.addEventListener("click", (event) => {
+            if (event.target === credentialsOverlay) closeCredentialsEditor();
+        });
+
+        credentialsForm?.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (!credCurrentPassword?.value) {
+                if (credentialsError) credentialsError.textContent = "Enter current password.";
+                return;
+            }
+
+            const nextUsername = (credUsername?.value || "").trim();
+            const nextPassword = credPassword?.value || "";
+            const nextPassword2 = credPassword2?.value || "";
+
+            if (nextPassword && nextPassword !== nextPassword2) {
+                if (credentialsError) credentialsError.textContent = "New passwords do not match.";
+                return;
+            }
+
+            const body = { current_password: credCurrentPassword.value };
+            if (nextUsername) body.username = nextUsername;
+            if (nextPassword) body.password = nextPassword;
+
+            if (!body.username && !body.password) {
+                if (credentialsError) credentialsError.textContent = "Enter a new username and/or password.";
+                return;
+            }
+
+            if (credentialsError) credentialsError.textContent = "Saving...";
+            try {
+                const response = await apiFetch(ADMIN_CREDENTIALS_API_URL, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(body)
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || "Update failed");
+                currentUser.textContent = data.username || nextUsername || currentUser.textContent;
+                closeCredentialsEditor();
+            } catch (error) {
+                if (credentialsError) credentialsError.textContent = error.message || "Could not update credentials.";
+            }
+        });
+
         viewLinks.forEach((link) => {
             link.addEventListener("click", (event) => {
                 const selectedView = link.dataset.view;
@@ -1811,6 +2016,52 @@
             }
         });
 
+        leadTableBody.addEventListener("click", async (event) => {
+            const deleteBtn = event.target.closest("[data-delete-lead-id]");
+            if (deleteBtn) {
+                const leadId = deleteBtn.getAttribute("data-delete-lead-id");
+                if (!leadId) return;
+                if (!confirm("Delete this consultation lead?")) return;
+
+                if (leadStatus) leadStatus.textContent = "Deleting...";
+                try {
+                    const response = await apiFetch(`${ADMIN_LEADS_API_URL}/${leadId}`, {
+                        method: "DELETE"
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(data.error || "Delete failed");
+                    if (leadStatus) leadStatus.textContent = "Lead deleted.";
+                    await loadAdminLeads();
+                } catch (error) {
+                    if (leadStatus) leadStatus.textContent = error.message || "Could not delete lead.";
+                }
+                return;
+            }
+
+            const toggleBtn = event.target.closest("[data-toggle-complete-lead-id]");
+            if (toggleBtn) {
+                const leadId = toggleBtn.getAttribute("data-toggle-complete-lead-id");
+                if (!leadId) return;
+                const isCompleted = toggleBtn.getAttribute("data-lead-completed") === "1";
+                const nextCompleted = !isCompleted;
+
+                if (leadStatus) leadStatus.textContent = nextCompleted ? "Marking as completed..." : "Re-opening lead...";
+                try {
+                    const response = await apiFetch(`${ADMIN_LEADS_API_URL}/${leadId}`, {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ completed: nextCompleted })
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(data.error || "Update failed");
+                    if (leadStatus) leadStatus.textContent = nextCompleted ? "Marked as completed." : "Marked as not completed.";
+                    await loadAdminLeads();
+                } catch (error) {
+                    if (leadStatus) leadStatus.textContent = error.message || "Could not update lead.";
+                }
+            }
+        });
+
         if (importLocalReviewsBtn) {
             importLocalReviewsBtn.addEventListener("click", importLocalReviewsToDb);
         }
@@ -1921,4 +2172,3 @@
     </script>
 </body>
 </html>
-

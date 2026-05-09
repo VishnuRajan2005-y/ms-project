@@ -1,9 +1,10 @@
 import os
 import json
+import logging
 import re
 import secrets
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 from functools import wraps
 from urllib.parse import unquote, urlparse
@@ -12,6 +13,7 @@ from uuid import uuid4
 import pymysql
 from flask import Flask, jsonify, make_response, request, send_from_directory, session
 from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 
@@ -133,11 +135,23 @@ APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY", "change-this-secret-in-production")
 app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAX_UPLOAD_BYTES", str(5 * 1024 * 1024)))
 app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+_cookie_samesite = (os.getenv("SESSION_COOKIE_SAMESITE", "Lax") or "Lax").strip().lower()
+if _cookie_samesite in {"lax", "strict", "none"}:
+    app.config["SESSION_COOKIE_SAMESITE"] = _cookie_samesite.title() if _cookie_samesite != "none" else "None"
+else:
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.getenv("SESSION_COOKIE_SECURE", "0") == "1"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=_getenv_int("SESSION_LIFETIME_SECONDS", 2 * 60 * 60))
 
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
+ADMIN_LOGIN_MAX_ATTEMPTS = _getenv_int("ADMIN_LOGIN_MAX_ATTEMPTS", 5)
+ADMIN_LOGIN_LOCKOUT_SECONDS = _getenv_int("ADMIN_LOGIN_LOCKOUT_SECONDS", 15 * 60)
+ADMIN_LOGIN_ATTEMPT_WINDOW_SECONDS = _getenv_int("ADMIN_LOGIN_ATTEMPT_WINDOW_SECONDS", 15 * 60)
+_TRUST_PROXY_HEADERS = _env_flag("TRUST_PROXY_HEADERS", False)
+
+_ADMIN_LOGIN_STATE_LOCK = threading.Lock()
+_ADMIN_LOGIN_STATE: dict[str, dict] = {}
 
 if APP_ENV == "production":
     if app.config["SECRET_KEY"] == "change-this-secret-in-production":
@@ -146,13 +160,104 @@ if APP_ENV == "production":
         raise RuntimeError("Set ADMIN_USERNAME and ADMIN_PASSWORD in production.")
     if not app.config["SESSION_COOKIE_SECURE"]:
         raise RuntimeError("Set SESSION_COOKIE_SECURE=1 in production (HTTPS required).")
+    if app.config.get("SESSION_COOKIE_SAMESITE") == "None" and not app.config["SESSION_COOKIE_SECURE"]:
+        raise RuntimeError("SESSION_COOKIE_SAMESITE=None requires SESSION_COOKIE_SECURE=1.")
+
+
+def _get_client_ip() -> str:
+    if _TRUST_PROXY_HEADERS:
+        forwarded = (request.headers.get("X-Forwarded-For") or "").strip()
+        if forwarded:
+            return forwarded.split(",", 1)[0].strip() or "unknown"
+        real_ip = (request.headers.get("X-Real-IP") or "").strip()
+        if real_ip:
+            return real_ip
+
+    return (request.remote_addr or "").strip() or "unknown"
+
+
+def _admin_login_check_lockout(ip: str) -> tuple[bool, int]:
+    now = datetime.now(timezone.utc).timestamp()
+    with _ADMIN_LOGIN_STATE_LOCK:
+        state = _ADMIN_LOGIN_STATE.get(ip)
+        if not state:
+            return False, 0
+
+        locked_until = float(state.get("locked_until") or 0)
+        if locked_until > now:
+            return True, int(locked_until - now)
+
+        # Lock expired; reset counters.
+        if locked_until and locked_until <= now:
+            _ADMIN_LOGIN_STATE.pop(ip, None)
+
+    return False, 0
+
+
+def _admin_login_record_failure(ip: str) -> tuple[bool, int]:
+    now = datetime.now(timezone.utc).timestamp()
+    with _ADMIN_LOGIN_STATE_LOCK:
+        state = _ADMIN_LOGIN_STATE.get(ip)
+        if not state:
+            state = {"failures": 0, "first_failure": now, "locked_until": 0.0, "last_seen": now}
+            _ADMIN_LOGIN_STATE[ip] = state
+
+        state["last_seen"] = now
+
+        first_failure = float(state.get("first_failure") or now)
+        if now - first_failure > max(1, ADMIN_LOGIN_ATTEMPT_WINDOW_SECONDS):
+            state["failures"] = 0
+            state["first_failure"] = now
+
+        state["failures"] = int(state.get("failures") or 0) + 1
+
+        if state["failures"] >= max(1, ADMIN_LOGIN_MAX_ATTEMPTS):
+            locked_until = now + max(1, ADMIN_LOGIN_LOCKOUT_SECONDS)
+            state["locked_until"] = locked_until
+            return True, int(locked_until - now)
+
+    return False, 0
+
+
+def _admin_login_clear_state(ip: str) -> None:
+    with _ADMIN_LOGIN_STATE_LOCK:
+        _ADMIN_LOGIN_STATE.pop(ip, None)
+
+
+def _configure_logging():
+    log_level = os.getenv("LOG_LEVEL", "INFO").strip().upper() or "INFO"
+    log_file = os.getenv("LOG_FILE", "").strip()
+
+    handlers: list[logging.Handler] = []
+    if log_file:
+        try:
+            os.makedirs(os.path.dirname(log_file), exist_ok=True)
+        except OSError:
+            pass
+        handlers.append(logging.FileHandler(log_file, encoding="utf-8"))
+    else:
+        handlers.append(logging.StreamHandler())
+
+    logging.basicConfig(
+        level=getattr(logging, log_level, logging.INFO),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        handlers=handlers,
+    )
+
+    app.logger.setLevel(getattr(logging, log_level, logging.INFO))
+    logging.getLogger("werkzeug").setLevel(getattr(logging, log_level, logging.INFO))
+
+
+_configure_logging()
 
 
 _SCHEMA_READY = False
 _SCHEMA_LOCK = threading.Lock()
 SITE_SETTINGS_FILE = os.path.join(BASE_DIR, "site_settings.json")
 REVIEWS_FILE = os.path.join(BASE_DIR, "reviews.json")
+PLANS_FILE = os.path.join(BASE_DIR, "plans.json")
 _REVIEWS_FILE_LOCK = threading.Lock()
+_PLANS_FILE_LOCK = threading.Lock()
 ALLOW_FILE_SITE_SETTINGS_FALLBACK = os.getenv(
     "FILE_SITE_SETTINGS_FALLBACK",
     "0" if APP_ENV == "production" else "1",
@@ -234,6 +339,67 @@ def _remove_imported_reviews_from_file(imported_ids: set[int]) -> None:
                 continue
             kept.append(item)
         _write_json_file_atomic(REVIEWS_FILE, {"reviews": kept[:200]})
+
+
+def _default_plans_payload() -> dict:
+    today = datetime.now(timezone.utc).date().isoformat()
+    return {
+        "plans": [
+            {
+                "slug": "starter",
+                "title": "Starter Home",
+                "price_min": 480000,
+                "price_max": 560000,
+                "builtup_min": 450,
+                "builtup_max": 650,
+                "timeline_min_days": 30,
+                "timeline_max_days": 50,
+                "updated_at": today,
+                "active": True,
+                "sort_order": 10,
+            },
+            {
+                "slug": "compact",
+                "title": "Compact Family",
+                "price_min": 750000,
+                "price_max": 900000,
+                "builtup_min": 650,
+                "builtup_max": 900,
+                "timeline_min_days": 45,
+                "timeline_max_days": 70,
+                "updated_at": today,
+                "active": True,
+                "sort_order": 20,
+            },
+            {
+                "slug": "comfort",
+                "title": "Comfort Build",
+                "price_min": 1100000,
+                "price_max": 1400000,
+                "builtup_min": 900,
+                "builtup_max": 1200,
+                "timeline_min_days": 60,
+                "timeline_max_days": 90,
+                "updated_at": today,
+                "active": True,
+                "sort_order": 30,
+            },
+        ]
+    }
+
+
+def _load_plans_from_file() -> list[dict]:
+    with _PLANS_FILE_LOCK:
+        data = _read_json_file(PLANS_FILE, default=_default_plans_payload())
+        if not isinstance(data, dict):
+            data = _default_plans_payload()
+        plans = data.get("plans") if isinstance(data.get("plans"), list) else []
+        return [p for p in plans if isinstance(p, dict)]
+
+
+def _save_plans_to_file(plans: list[dict]) -> None:
+    with _PLANS_FILE_LOCK:
+        _write_json_file_atomic(PLANS_FILE, {"plans": plans})
 
 
 def import_file_reviews_to_db(*, delete_after: bool = False, limit: int | None = None) -> dict:
@@ -357,38 +523,56 @@ def import_file_reviews_to_db(*, delete_after: bool = False, limit: int | None =
     return {"imported": imported, "skipped": skipped}
 
 
-def _apply_dev_cors(response):
-    if APP_ENV == "production":
-        return response
+def _parse_allowed_origins() -> set[str]:
+    raw = _getenv_any(["ALLOWED_ORIGINS", "ALLOWED_ORIGIN"], default="")
+    if not raw:
+        if APP_ENV == "production":
+            return set()
+        return {"null"}
 
+    parts = [item.strip() for item in raw.split(",")]
+    return {item for item in parts if item}
+
+
+_ALLOWED_CORS_ORIGINS = _parse_allowed_origins()
+_CORS_ALLOW_CREDENTIALS = _env_flag("CORS_ALLOW_CREDENTIALS", False)
+
+
+def _apply_cors(response):
     origin = request.headers.get("Origin")
-    if origin != "null":
+    if not origin:
         return response
 
-    response.headers["Access-Control-Allow-Origin"] = "null"
+    if origin not in _ALLOWED_CORS_ORIGINS:
+        return response
+
+    response.headers["Access-Control-Allow-Origin"] = origin
     response.headers["Vary"] = "Origin"
     response.headers["Access-Control-Allow-Methods"] = "GET,POST,PUT,DELETE,OPTIONS"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+
+    requested_headers = request.headers.get("Access-Control-Request-Headers")
+    response.headers["Access-Control-Allow-Headers"] = requested_headers or "Content-Type"
+
+    if _CORS_ALLOW_CREDENTIALS:
+        response.headers["Access-Control-Allow-Credentials"] = "true"
     return response
 
 
 @app.before_request
-def _handle_dev_preflight():
+def _handle_cors_preflight():
     if request.method != "OPTIONS":
-        return None
-    if APP_ENV == "production":
         return None
 
     origin = request.headers.get("Origin")
-    if origin != "null":
+    if not origin or origin not in _ALLOWED_CORS_ORIGINS:
         return None
 
-    return _apply_dev_cors(make_response("", 204))
+    return _apply_cors(make_response("", 204))
 
 
 @app.after_request
 def _after_request(response):
-    response = _apply_dev_cors(response)
+    response = _apply_cors(response)
 
     # Lightweight security/perf headers suitable for static sites + JSON APIs.
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -542,6 +726,35 @@ def require_admin(handler):
     return wrapper
 
 
+def _get_admin_credentials():
+    stored_username = None
+    stored_password_hash = None
+
+    try:
+        with get_connection() as connection:
+            stored_username = get_site_setting(connection, "admin_username")
+            stored_password_hash = get_site_setting(connection, "admin_password_hash")
+    except Exception:
+        # Best-effort. If DB is unavailable, fall back to environment values so
+        # login still works in minimal setups.
+        stored_username = None
+        stored_password_hash = None
+
+    expected_username = (stored_username or ADMIN_USERNAME or "admin").strip() or "admin"
+    expected_password_hash = (stored_password_hash or "").strip() or None
+    expected_password_plain = ADMIN_PASSWORD or ""
+    return expected_username, expected_password_hash, expected_password_plain
+
+
+def _admin_verify_password(password: str, expected_password_hash: str | None, expected_password_plain: str) -> bool:
+    if expected_password_hash:
+        try:
+            return check_password_hash(expected_password_hash, password)
+        except Exception:
+            return False
+    return password == (expected_password_plain or "")
+
+
 @app.errorhandler(RequestEntityTooLarge)
 def handle_file_too_large(_error):
     return jsonify({"error": "File too large. Max upload size is 5MB."}), 413
@@ -549,13 +762,41 @@ def handle_file_too_large(_error):
 
 @app.post("/api/admin/login")
 def admin_login():
+    client_ip = _get_client_ip()
+    locked, retry_after = _admin_login_check_lockout(client_ip)
+    if locked:
+        response = jsonify(
+            {
+                "error": "Too many failed attempts. Try again later.",
+                "retry_after_seconds": retry_after,
+            }
+        )
+        response.status_code = 429
+        response.headers["Retry-After"] = str(max(1, retry_after))
+        return response
+
     payload = request.get_json(silent=True) or {}
     username = (payload.get("username") or "").strip()
     password = payload.get("password") or ""
 
-    if username != ADMIN_USERNAME or password != ADMIN_PASSWORD:
+    expected_username, expected_password_hash, expected_password_plain = _get_admin_credentials()
+    if username != expected_username or not _admin_verify_password(password, expected_password_hash, expected_password_plain):
+        locked_now, retry_after_now = _admin_login_record_failure(client_ip)
+        app.logger.warning("Admin login failed ip=%s user=%s", client_ip, username or "<empty>")
+        if locked_now:
+            response = jsonify(
+                {
+                    "error": "Too many failed attempts. Try again later.",
+                    "retry_after_seconds": retry_after_now,
+                }
+            )
+            response.status_code = 429
+            response.headers["Retry-After"] = str(max(1, retry_after_now))
+            return response
         return jsonify({"error": "Invalid credentials"}), 401
 
+    _admin_login_clear_state(client_ip)
+    session.permanent = True
     session["is_admin"] = True
     session["admin_user"] = username
     return jsonify({"message": "Logged in", "user": username}), 200
@@ -572,6 +813,61 @@ def admin_me():
     if not session.get("is_admin"):
         return jsonify({"authenticated": False}), 401
     return jsonify({"authenticated": True, "user": session.get("admin_user", "admin")}), 200
+
+
+@app.get("/api/admin/credentials")
+@require_admin
+def admin_get_credentials():
+    expected_username, expected_password_hash, _expected_password_plain = _get_admin_credentials()
+    return jsonify({"username": expected_username, "stored": bool(expected_password_hash)}), 200
+
+
+@app.put("/api/admin/credentials")
+@require_admin
+def admin_update_credentials():
+    payload = request.get_json(silent=True) or {}
+    current_password = payload.get("current_password") or ""
+    new_username = payload.get("username")
+    new_password = payload.get("password")
+
+    if not current_password:
+        return jsonify({"error": "current_password is required"}), 400
+
+    has_username_change = new_username is not None and str(new_username).strip() != ""
+    has_password_change = new_password is not None and str(new_password) != ""
+    if not has_username_change and not has_password_change:
+        return jsonify({"error": "Provide username and/or password"}), 400
+
+    expected_username, expected_password_hash, expected_password_plain = _get_admin_credentials()
+    if not _admin_verify_password(str(current_password), expected_password_hash, expected_password_plain):
+        return jsonify({"error": "Current password is incorrect"}), 401
+
+    updated_username = expected_username
+    if has_username_change:
+        updated_username = str(new_username).strip()
+        if len(updated_username) > 160:
+            return jsonify({"error": "Username too long"}), 400
+
+    password_hash_to_store = None
+    if has_password_change:
+        password_text = str(new_password)
+        if len(password_text) < 6:
+            return jsonify({"error": "Password must be at least 6 characters"}), 400
+        password_hash_to_store = generate_password_hash(password_text)
+
+    try:
+        with get_connection() as connection:
+            if has_username_change:
+                set_site_setting(connection, "admin_username", updated_username)
+            if password_hash_to_store:
+                set_site_setting(connection, "admin_password_hash", password_hash_to_store)
+            connection.commit()
+    except Exception as exc:
+        app.logger.exception("Failed to update admin credentials")
+        return jsonify({"error": "Could not update credentials"}), 500
+
+    session["admin_user"] = updated_username
+    return jsonify({"message": "Credentials updated", "username": updated_username}), 200
 
 
 def ensure_site_settings_table(connection):
@@ -740,6 +1036,32 @@ def ensure_projects_table(connection):
         )
 
 
+def ensure_plan_packages_table(connection):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS plan_packages (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                slug VARCHAR(30) NOT NULL,
+                title VARCHAR(120) NOT NULL,
+                price_min BIGINT UNSIGNED NOT NULL,
+                price_max BIGINT UNSIGNED NOT NULL,
+                builtup_min INT UNSIGNED NOT NULL,
+                builtup_max INT UNSIGNED NOT NULL,
+                timeline_min_days INT UNSIGNED NOT NULL,
+                timeline_max_days INT UNSIGNED NOT NULL,
+                updated_at DATE NULL,
+                active TINYINT(1) NOT NULL DEFAULT 1,
+                sort_order INT UNSIGNED NOT NULL DEFAULT 10,
+                created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (id),
+                UNIQUE KEY uq_plan_slug (slug),
+                KEY idx_plan_active_sort (active, sort_order)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+            """
+        )
+
+
 def ensure_consultations_table(connection):
     with connection.cursor() as cursor:
         cursor.execute(
@@ -783,6 +1105,14 @@ def ensure_consultations_table(connection):
             pass
         try:
             cursor.execute("CREATE INDEX idx_consultations_ip_created ON consultations (ip_address, created_at)")
+        except Exception:
+            pass
+        try:
+            cursor.execute("ALTER TABLE consultations ADD COLUMN completed_at TIMESTAMP NULL")
+        except Exception:
+            pass
+        try:
+            cursor.execute("CREATE INDEX idx_consultations_completed_created ON consultations (completed_at, created_at)")
         except Exception:
             pass
 
@@ -899,6 +1229,7 @@ def ensure_schema_ready():
         with get_connection() as connection:
             ensure_site_settings_table(connection)
             ensure_projects_table(connection)
+            ensure_plan_packages_table(connection)
             ensure_review_tables(connection)
             ensure_consultations_table(connection)
             ensure_promotions_table(connection)
@@ -1421,6 +1752,269 @@ def _load_rate_per_sqft() -> tuple[int, int, str | None]:
     return min_rate, max_rate, updated_at
 
 
+def _safe_slug(value: str) -> str:
+    text = re.sub(r"[^a-z0-9\-]+", "", (value or "").strip().lower())
+    text = text.strip("-")
+    return text[:30]
+
+
+def _normalize_plan_payload(item: dict) -> dict:
+    slug = _safe_slug(item.get("slug") or "")
+    title = (item.get("title") or "").strip()
+    if not slug or not title:
+        raise ValueError("Plan slug and title are required")
+    if len(title) > 120:
+        raise ValueError("Plan title too long")
+
+    def req_int(key: str, *, min_value: int = 0, max_value: int | None = None) -> int:
+        raw = item.get(key)
+        try:
+            value = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError(f"{key} must be a number")
+        if value < min_value:
+            raise ValueError(f"{key} too small")
+        if max_value is not None and value > max_value:
+            raise ValueError(f"{key} too large")
+        return value
+
+    price_min = req_int("price_min", min_value=1, max_value=50_000_000)
+    price_max = req_int("price_max", min_value=1, max_value=50_000_000)
+    if price_max < price_min:
+        raise ValueError("price_max must be >= price_min")
+
+    builtup_min = req_int("builtup_min", min_value=1, max_value=20000)
+    builtup_max = req_int("builtup_max", min_value=1, max_value=20000)
+    if builtup_max < builtup_min:
+        raise ValueError("builtup_max must be >= builtup_min")
+
+    timeline_min_days = req_int("timeline_min_days", min_value=1, max_value=3650)
+    timeline_max_days = req_int("timeline_max_days", min_value=1, max_value=3650)
+    if timeline_max_days < timeline_min_days:
+        raise ValueError("timeline_max_days must be >= timeline_min_days")
+
+    updated_at = (item.get("updated_at") or "").strip() or None
+    if updated_at is not None:
+        try:
+            datetime.fromisoformat(updated_at)
+            updated_at = updated_at[:10]
+        except Exception:
+            raise ValueError("updated_at must be YYYY-MM-DD")
+
+    active = bool(item.get("active", True))
+    sort_order = req_int("sort_order", min_value=0, max_value=100000)
+
+    return {
+        "slug": slug,
+        "title": title,
+        "price_min": price_min,
+        "price_max": price_max,
+        "builtup_min": builtup_min,
+        "builtup_max": builtup_max,
+        "timeline_min_days": timeline_min_days,
+        "timeline_max_days": timeline_max_days,
+        "updated_at": updated_at,
+        "active": active,
+        "sort_order": sort_order,
+    }
+
+
+def _load_plans_from_db(connection) -> list[dict]:
+    ensure_plan_packages_table(connection)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT slug, title, price_min, price_max, builtup_min, builtup_max,
+                   timeline_min_days, timeline_max_days, updated_at, active, sort_order
+            FROM plan_packages
+            ORDER BY sort_order ASC, slug ASC
+            """
+        )
+        rows = cursor.fetchall() or []
+    plans = []
+    for row in rows:
+        updated_at = row.get("updated_at")
+        if updated_at:
+            try:
+                updated_at = updated_at.isoformat()
+            except Exception:
+                updated_at = None
+        plans.append(
+            {
+                "slug": row.get("slug"),
+                "title": row.get("title"),
+                "price_min": int(row.get("price_min") or 0),
+                "price_max": int(row.get("price_max") or 0),
+                "builtup_min": int(row.get("builtup_min") or 0),
+                "builtup_max": int(row.get("builtup_max") or 0),
+                "timeline_min_days": int(row.get("timeline_min_days") or 0),
+                "timeline_max_days": int(row.get("timeline_max_days") or 0),
+                "updated_at": updated_at,
+                "active": bool(int(row.get("active") or 0)),
+                "sort_order": int(row.get("sort_order") or 0),
+            }
+        )
+    return plans
+
+
+def _bootstrap_default_plans_if_empty(connection) -> None:
+    ensure_plan_packages_table(connection)
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT COUNT(*) AS c FROM plan_packages")
+        row = cursor.fetchone() or {}
+        if int(row.get("c") or 0) > 0:
+            return
+
+        defaults = _default_plans_payload().get("plans") or []
+        for plan in defaults:
+            updated_at = plan.get("updated_at")
+            cursor.execute(
+                """
+                INSERT INTO plan_packages
+                    (slug, title, price_min, price_max, builtup_min, builtup_max,
+                     timeline_min_days, timeline_max_days, updated_at, active, sort_order)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    plan.get("slug"),
+                    plan.get("title"),
+                    int(plan.get("price_min") or 0),
+                    int(plan.get("price_max") or 0),
+                    int(plan.get("builtup_min") or 0),
+                    int(plan.get("builtup_max") or 0),
+                    int(plan.get("timeline_min_days") or 0),
+                    int(plan.get("timeline_max_days") or 0),
+                    updated_at,
+                    1 if plan.get("active") else 0,
+                    int(plan.get("sort_order") or 0),
+                ),
+            )
+
+
+@app.get("/api/plans")
+def get_plans_public():
+    try:
+        storage = "db"
+        plans = []
+        try:
+            ensure_schema_ready()
+            with get_connection() as connection:
+                _bootstrap_default_plans_if_empty(connection)
+                plans = _load_plans_from_db(connection)
+        except RuntimeError:
+            if not ALLOW_FILE_SITE_SETTINGS_FALLBACK:
+                raise
+            storage = "file"
+            plans = _load_plans_from_file()
+
+        plans = [p for p in plans if bool(p.get("active", True))]
+        return jsonify({"plans": plans, "storage": storage}), 200
+    except Exception as exc:
+        return jsonify({"error": f"Failed to fetch plans: {exc}"}), 500
+
+
+@app.get("/api/admin/plans")
+@require_admin
+def get_plans_admin():
+    try:
+        storage = "db"
+        plans = []
+        try:
+            ensure_schema_ready()
+            with get_connection() as connection:
+                _bootstrap_default_plans_if_empty(connection)
+                plans = _load_plans_from_db(connection)
+        except RuntimeError:
+            if not ALLOW_FILE_SITE_SETTINGS_FALLBACK:
+                raise
+            storage = "file"
+            plans = _load_plans_from_file()
+
+        return jsonify({"plans": plans, "storage": storage}), 200
+    except Exception as exc:
+        return jsonify({"error": f"Failed to fetch plans: {exc}"}), 500
+
+
+@app.put("/api/admin/plans")
+@require_admin
+def update_plans_admin():
+    payload = request.get_json(silent=True) or {}
+    raw_plans = payload.get("plans")
+    if not isinstance(raw_plans, list) or not raw_plans:
+        return jsonify({"error": "Provide plans as a non-empty list"}), 400
+
+    try:
+        normalized = [_normalize_plan_payload(item) for item in raw_plans if isinstance(item, dict)]
+        if not normalized:
+            return jsonify({"error": "No valid plans provided"}), 400
+
+        # Enforce unique slugs.
+        slugs = [p["slug"] for p in normalized]
+        if len(set(slugs)) != len(slugs):
+            return jsonify({"error": "Plan slugs must be unique"}), 400
+
+        connection = None
+        try:
+            storage = "db"
+            try:
+                ensure_schema_ready()
+                with get_connection() as connection:
+                    ensure_plan_packages_table(connection)
+                    with connection.cursor() as cursor:
+                        for plan in normalized:
+                            cursor.execute(
+                                """
+                                INSERT INTO plan_packages
+                                    (slug, title, price_min, price_max, builtup_min, builtup_max,
+                                     timeline_min_days, timeline_max_days, updated_at, active, sort_order)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                ON DUPLICATE KEY UPDATE
+                                    title = VALUES(title),
+                                    price_min = VALUES(price_min),
+                                    price_max = VALUES(price_max),
+                                    builtup_min = VALUES(builtup_min),
+                                    builtup_max = VALUES(builtup_max),
+                                    timeline_min_days = VALUES(timeline_min_days),
+                                    timeline_max_days = VALUES(timeline_max_days),
+                                    updated_at = VALUES(updated_at),
+                                    active = VALUES(active),
+                                    sort_order = VALUES(sort_order)
+                                """,
+                                (
+                                    plan["slug"],
+                                    plan["title"],
+                                    plan["price_min"],
+                                    plan["price_max"],
+                                    plan["builtup_min"],
+                                    plan["builtup_max"],
+                                    plan["timeline_min_days"],
+                                    plan["timeline_max_days"],
+                                    plan["updated_at"],
+                                    1 if plan["active"] else 0,
+                                    plan["sort_order"],
+                                ),
+                            )
+                    connection.commit()
+            except RuntimeError:
+                if not ALLOW_FILE_SITE_SETTINGS_FALLBACK:
+                    raise
+                storage = "file"
+                _save_plans_to_file(normalized)
+
+            return jsonify({"message": "Plans updated", "storage": storage, "plans": normalized}), 200
+        except Exception as exc:
+            try:
+                if connection:
+                    connection.rollback()
+            except Exception:
+                pass
+            raise exc
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"error": f"Failed to update plans: {exc}"}), 500
+
+
 @app.get("/api/estimate")
 def estimate_cost():
     raw_sqft = request.args.get("sqft")
@@ -1926,7 +2520,9 @@ def create_consultation():
     if project_work and len(project_work) > 150:
         return jsonify({"error": "Project work too long"}), 400
 
-    ip_address = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()[:45] or None
+    ip_address = _get_client_ip()[:45]
+    if ip_address == "unknown":
+        ip_address = None
     user_agent = (request.headers.get("User-Agent") or "").strip()[:255] or None
 
     connection = None
@@ -2062,7 +2658,7 @@ def get_consultations_admin():
                 try:
                     cursor.execute(
                         """
-                        SELECT id, quote_id, name, email, project_work, place_name, phone, budget, sqft, created_at
+                        SELECT id, quote_id, name, email, project_work, place_name, phone, budget, sqft, completed_at, created_at
                         FROM consultations
                         ORDER BY created_at DESC
                         LIMIT 500
@@ -2084,6 +2680,63 @@ def get_consultations_admin():
         return jsonify({"consultations": rows}), 200
     except Exception as exc:
         return jsonify({"error": f"Failed to fetch consultations: {exc}"}), 500
+
+
+@app.put("/api/admin/consultations/<int:lead_id>")
+@require_admin
+def update_consultation_admin(lead_id: int):
+    payload = request.get_json(silent=True) or {}
+    if "completed" not in payload:
+        return jsonify({"error": "Missing 'completed' field"}), 400
+
+    completed = bool(payload.get("completed"))
+    completed_at = datetime.now(timezone.utc).replace(tzinfo=None) if completed else None
+
+    try:
+        ensure_schema_ready()
+        with get_connection() as connection:
+            ensure_consultations_table(connection)
+            with connection.cursor() as cursor:
+                try:
+                    cursor.execute(
+                        "UPDATE consultations SET completed_at = %s WHERE id = %s",
+                        (completed_at, int(lead_id)),
+                    )
+                except Exception as exc:
+                    message = str(exc).lower()
+                    if "unknown column" in message and "completed_at" in message:
+                        return (
+                            jsonify(
+                                {
+                                    "error": "Database schema not updated (missing completed_at column). Run migrations / allow ALTER TABLE.",
+                                }
+                            ),
+                            409,
+                        )
+                    raise
+                if cursor.rowcount == 0:
+                    return jsonify({"error": "Not found"}), 404
+            connection.commit()
+        return jsonify({"message": "Updated", "completed": completed, "completed_at": completed_at}), 200
+    except Exception as exc:
+        return jsonify({"error": f"Failed to update consultation: {exc}"}), 500
+
+
+@app.delete("/api/admin/consultations/<int:lead_id>")
+@require_admin
+def delete_consultation_admin(lead_id: int):
+    try:
+        ensure_schema_ready()
+        with get_connection() as connection:
+            ensure_consultations_table(connection)
+            with connection.cursor() as cursor:
+                cursor.execute("DELETE FROM consultations WHERE id = %s", (int(lead_id),))
+                if cursor.rowcount == 0:
+                    return jsonify({"error": "Not found"}), 404
+            connection.commit()
+        return jsonify({"message": "Deleted"}), 200
+    except Exception as exc:
+        return jsonify({"error": f"Failed to delete consultation: {exc}"}), 500
 
 
 @app.get("/")
